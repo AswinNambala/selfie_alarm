@@ -52,7 +52,8 @@ void main() {
             ),
           ),
         );
-        await tester.pumpAndSettle();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
 
         // Initial state: clock, label, Take selfie button; no snooze, no Emergency Off.
         expect(find.text('06:45'), findsOneWidget);
@@ -65,7 +66,7 @@ void main() {
         container
             .read(ringingViewModelProvider.notifier)
             .recordFailedAttempt('Eyes closed');
-        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 100));
 
         expect(find.textContaining('Attempt 1 failed'), findsOneWidget);
         expect(find.byType(HoldToConfirmButton), findsNothing);
@@ -74,7 +75,7 @@ void main() {
         container
             .read(ringingViewModelProvider.notifier)
             .recordFailedAttempt('Timeout');
-        await tester.pumpAndSettle();
+        await tester.pump(const Duration(milliseconds: 100));
 
         expect(find.textContaining('Attempt 2 failed'), findsOneWidget);
         expect(find.byType(HoldToConfirmButton), findsOneWidget);
