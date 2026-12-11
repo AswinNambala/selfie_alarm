@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/platform/native_alarm_channel.dart';
 import '../data/alarm_database.dart';
 import '../data/drift_alarm_repository.dart';
 import '../domain/alarm_repository.dart';
@@ -19,7 +20,7 @@ final alarmRepositoryProvider = Provider<AlarmRepository>((ref) {
 });
 
 final alarmSchedulerPortProvider = Provider<AlarmSchedulerPort>((ref) {
-  return const NoopAlarmSchedulerPort();
+  return NativeAlarmSchedulerPort(ref.watch(nativeAlarmBridgeProvider));
 });
 
 final saveAlarmUseCaseProvider = Provider<SaveAlarmUseCase>((ref) {
