@@ -206,13 +206,28 @@ class _DashboardHeader extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Selfie Alarm',
-                style: textTheme.headlineSmall?.copyWith(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: -0.25,
-                ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(8),
+                    child: Image.asset(
+                      'assets/logo.png',
+                      width: 28,
+                      height: 28,
+                      fit: BoxFit.cover,
+                    ),
+                  ),
+                  const SizedBox(width: AppSpacing.xs),
+                  Text(
+                    'Selfie Alarm',
+                    style: textTheme.headlineSmall?.copyWith(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w600,
+                      letterSpacing: -0.25,
+                    ),
+                  ),
+                ],
               ),
               Text(
                 'No snooze',
@@ -449,41 +464,27 @@ class _EmptyAlarmsView extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Container(
-              width: 168,
-              height: 168,
+              width: 160,
+              height: 160,
               decoration: BoxDecoration(
-                color: AppColors.surface,
-                borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
-                border: Border.all(color: AppColors.borderSubtle),
+                borderRadius: BorderRadius.circular(32),
+                border: Border.all(
+                  color: AppColors.accent.withValues(alpha: 0.45),
+                  width: 1.5,
+                ),
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.accent.withValues(alpha: 0.12),
+                    color: AppColors.accent.withValues(alpha: 0.18),
                     blurRadius: 32,
                   ),
                 ],
               ),
-              child: const Stack(
-                alignment: Alignment.center,
-                children: [
-                  Icon(
-                    Icons.bedtime_rounded,
-                    size: 76,
-                    color: AppColors.accent,
-                  ),
-                  Positioned(
-                    right: 34,
-                    bottom: 34,
-                    child: CircleAvatar(
-                      radius: 22,
-                      backgroundColor: AppColors.surfaceElevated,
-                      child: Icon(
-                        Icons.photo_camera_rounded,
-                        size: 22,
-                        color: AppColors.textPrimary,
-                      ),
-                    ),
-                  ),
-                ],
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(30),
+                child: Image.asset(
+                  'assets/logo.png',
+                  fit: BoxFit.cover,
+                ),
               ),
             ),
             const SizedBox(height: AppSpacing.xl),
