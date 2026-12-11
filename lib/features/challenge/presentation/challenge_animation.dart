@@ -153,25 +153,8 @@ class _StylizedFacePainter extends CustomPainter {
     final leftEyeCenter = Offset(center.dx - eyeOffsetX + shiftX, eyeY);
     final rightEyeCenter = Offset(center.dx + eyeOffsetX + shiftX, eyeY);
 
-    final leftClose =
-        challenge == ChallengeType.winkLeftEye ? progress : 0.0;
-    final rightClose =
-        challenge == ChallengeType.winkRightEye ? progress : 0.0;
-
-    _drawEye(
-      canvas,
-      leftEyeCenter,
-      radius * 0.12,
-      closeAmount: leftClose,
-      highlight: challenge == ChallengeType.winkLeftEye,
-    );
-    _drawEye(
-      canvas,
-      rightEyeCenter,
-      radius * 0.12,
-      closeAmount: rightClose,
-      highlight: challenge == ChallengeType.winkRightEye,
-    );
+    _drawEye(canvas, leftEyeCenter, radius * 0.12);
+    _drawEye(canvas, rightEyeCenter, radius * 0.12);
 
     // Mouth / smile curve.
     final mouthCenter = Offset(center.dx + shiftX, center.dy + radius * 0.26);
@@ -198,50 +181,11 @@ class _StylizedFacePainter extends CustomPainter {
     canvas.drawPath(mouthPath, mouthPaint);
   }
 
-  void _drawEye(
-    Canvas canvas,
-    Offset center,
-    double eyeRadius, {
-    required double closeAmount,
-    required bool highlight,
-  }) {
-    if (highlight) {
-      final ringPaint = Paint()
-        ..color = AppColors.accent.withValues(alpha: 0.25 + 0.45 * closeAmount)
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.0;
-      canvas.drawCircle(center, eyeRadius * 1.9, ringPaint);
-    }
-
-    if (closeAmount > 0.55) {
-      final winkPaint = Paint()
-        ..color = AppColors.accent
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 3.0
-        ..strokeCap = StrokeCap.round;
-      final path = Path()
-        ..moveTo(center.dx - eyeRadius * 1.2, center.dy)
-        ..quadraticBezierTo(
-          center.dx,
-          center.dy + eyeRadius * 0.9 * closeAmount,
-          center.dx + eyeRadius * 1.2,
-          center.dy,
-        );
-      canvas.drawPath(path, winkPaint);
-    } else {
-      final scaleY = (1.0 - closeAmount * 0.85).clamp(0.15, 1.0);
-      final eyePaint = Paint()
-        ..color = AppColors.textPrimary
-        ..style = PaintingStyle.fill;
-      canvas.drawOval(
-        Rect.fromCenter(
-          center: center,
-          width: eyeRadius * 2,
-          height: eyeRadius * 2 * scaleY,
-        ),
-        eyePaint,
-      );
-    }
+  void _drawEye(Canvas canvas, Offset center, double eyeRadius) {
+    final eyePaint = Paint()
+      ..color = AppColors.textPrimary
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(center, eyeRadius, eyePaint);
   }
 
   @override

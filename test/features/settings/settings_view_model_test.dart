@@ -50,11 +50,9 @@ void main() {
       await container.read(settingsViewModelProvider.future);
       final vm = container.read(settingsViewModelProvider.notifier);
 
-      // Disable 4 of the 5 challenges.
+      // Disable 2 of the 3 challenges.
       expect(await vm.toggleChallenge(ChallengeType.turnHeadLeft), isTrue);
       expect(await vm.toggleChallenge(ChallengeType.turnHeadRight), isTrue);
-      expect(await vm.toggleChallenge(ChallengeType.winkLeftEye), isTrue);
-      expect(await vm.toggleChallenge(ChallengeType.winkRightEye), isTrue);
 
       // Attempting to disable the last one (smile) must return false and keep it enabled.
       expect(await vm.toggleChallenge(ChallengeType.smile), isFalse);

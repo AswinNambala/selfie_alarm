@@ -20,6 +20,9 @@ class SharedPrefsSettingsRepository implements SettingsRepository {
   @override
   Future<AppSettings> load() async {
     final prefs = await SharedPreferences.getInstance();
+    // Always reload from disk so RingActivity (a separate Flutter engine)
+    // sees challenge toggles saved in MainActivity immediately.
+    await prefs.reload();
     final savedIds = prefs.getStringList(_kEnabledChallenges);
     final enabled = savedIds == null
         ? ChallengeType.values.toSet()

@@ -13,8 +13,11 @@ import 'package:selfie_alarm/features/challenge/domain/challenge_type.dart';
 import 'package:selfie_alarm/features/ringing/domain/ringing_timeout_policy.dart';
 import 'package:selfie_alarm/features/ringing/presentation/ringing_providers.dart';
 import 'package:selfie_alarm/features/ringing/presentation/ringing_view_model.dart';
+import 'package:selfie_alarm/features/settings/domain/app_settings.dart';
+import 'package:selfie_alarm/features/settings/presentation/settings_providers.dart';
 
 import '../alarms/fake_alarm_repository.dart';
+import '../settings/settings_view_model_test.dart';
 
 class FakeNativeAlarmBridge implements NativeAlarmBridge {
   PendingRingingAlarm? pendingAlarm;
@@ -113,13 +116,13 @@ void main() {
   group('ChallengePicker', () {
     test('never repeats previous challenge when more than one is enabled', () {
       final picker = ChallengePicker(random: Random(7));
-      const enabled = {ChallengeType.smile, ChallengeType.winkLeftEye};
+      const enabled = {ChallengeType.smile, ChallengeType.turnHeadLeft};
       for (var i = 0; i < 20; i++) {
         final next = picker.pick(
           enabledChallenges: enabled,
           previous: ChallengeType.smile,
         );
-        expect(next, ChallengeType.winkLeftEye);
+        expect(next, ChallengeType.turnHeadLeft);
       }
     });
 
@@ -138,6 +141,7 @@ void main() {
     late FakeAlarmSchedulerPort scheduler;
     late FakeNativeAlarmBridge bridge;
     late FakePhotoCacheStore cacheStore;
+    late FakeSettingsRepository settingsRepo;
     late ProviderContainer container;
 
     setUp(() {
@@ -155,12 +159,14 @@ void main() {
       scheduler = FakeAlarmSchedulerPort();
       bridge = FakeNativeAlarmBridge();
       cacheStore = FakePhotoCacheStore();
+      settingsRepo = FakeSettingsRepository();
       container = ProviderContainer(
         overrides: [
           alarmRepositoryProvider.overrideWithValue(repo),
           alarmSchedulerPortProvider.overrideWithValue(scheduler),
           nativeAlarmBridgeProvider.overrideWithValue(bridge),
           photoCacheStoreProvider.overrideWithValue(cacheStore),
+          settingsRepositoryProvider.overrideWithValue(settingsRepo),
           challengePickerProvider
               .overrideWithValue(ChallengePicker(random: Random(42))),
         ],
@@ -246,6 +252,32 @@ void main() {
       expect((await repo.getAlarmById(11))?.isEnabled, isTrue);
       expect(scheduler.scheduled.containsKey(11), isTrue);
       expect(scheduler.scheduled[11], DateTime(2026, 5, 12, 8, 0));
+    });
+
+    test('never picks a challenge that was turned off in SettingsRepository',
+        () async {
+      await settingsRepo.save(
+        const AppSettings(
+          enabledChallenges: {ChallengeType.turnHeadRight},
+        ),
+      );
+      final now = DateTime(2026, 5, 11, 7, 0);
+      bridge.pendingAlarm = PendingRingingAlarm(
+        id: 10,
+        hour: 7,
+        minute: 0,
+        label: 'Work',
+        repeatDaysBitmask: 0,
+        startedAtMillis: now.millisecondsSinceEpoch,
+      );
+
+      final vm = container.read(ringingViewModelProvider.notifier);
+      await vm.initialize(now: now);
+
+      expect(
+        container.read(ringingViewModelProvider).challenge,
+        ChallengeType.turnHeadRight,
+      );
     });
   });
 }

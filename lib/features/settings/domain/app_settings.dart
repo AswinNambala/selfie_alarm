@@ -11,8 +11,6 @@ class AppSettings {
       ChallengeType.smile,
       ChallengeType.turnHeadLeft,
       ChallengeType.turnHeadRight,
-      ChallengeType.winkLeftEye,
-      ChallengeType.winkRightEye,
     },
     this.sensitivity = ChallengeSensitivity.normal,
     this.onboardingCompleted = false,

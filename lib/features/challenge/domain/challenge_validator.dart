@@ -102,20 +102,6 @@ class ChallengeValidator {
           rightEye: rightEye,
           thresholds: thresholds,
         );
-      case ChallengeType.winkLeftEye:
-        return _validateWink(
-          closedEyeProb: leftEye,
-          openEyeProb: rightEye,
-          eyeLabel: 'left',
-          thresholds: thresholds,
-        );
-      case ChallengeType.winkRightEye:
-        return _validateWink(
-          closedEyeProb: rightEye,
-          openEyeProb: leftEye,
-          eyeLabel: 'right',
-          thresholds: thresholds,
-        );
     }
   }
 
@@ -174,37 +160,6 @@ class ChallengeValidator {
     return ValidationResult.fail(
       wantLeft ? 'Turn your head further left' : 'Turn your head further right',
       progress: (signedProgress / thresholds.headTurnMinDegrees).clamp(0.0, 0.95),
-    );
-  }
-
-  ValidationResult _validateWink({
-    required double? closedEyeProb,
-    required double? openEyeProb,
-    required String eyeLabel,
-    required ProfileThresholds thresholds,
-  }) {
-    if (closedEyeProb == null || openEyeProb == null) {
-      return const ValidationResult.fail('Face the camera directly');
-    }
-
-    final closedOk = closedEyeProb <= thresholds.eyeClosedMaxProb;
-    final openOk = openEyeProb >= thresholds.eyeOpenMinProb;
-
-    if (closedOk && openOk) {
-      return ValidationResult.pass('Nice $eyeLabel wink!');
-    }
-    if (!openOk && closedOk) {
-      return const ValidationResult.fail(
-        'Keep your other eye open',
-        progress: 0.5,
-      );
-    }
-    final closeness =
-        ((1.0 - closedEyeProb) / (1.0 - thresholds.eyeClosedMaxProb))
-            .clamp(0.0, 0.9);
-    return ValidationResult.fail(
-      'Close your $eyeLabel eye',
-      progress: closeness,
     );
   }
 

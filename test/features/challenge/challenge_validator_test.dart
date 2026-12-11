@@ -21,7 +21,6 @@ void main() {
     final thresholds = baseConfig.thresholdsFor(profile);
     final faceSize = thresholds.minFaceSizeRatio + 0.05;
     final openEye = (thresholds.eyeOpenMinProb + 0.15).clamp(0.0, 1.0);
-    final closedEye = (thresholds.eyeClosedMaxProb - 0.1).clamp(0.0, 1.0);
     final sharpness = profile == LightProfile.dark ? 0.0 : 0.8;
 
     return switch (challenge) {
@@ -48,24 +47,6 @@ void main() {
           headEulerAngleY: thresholds.headTurnMinDegrees + 5,
           leftEyeOpenProb: openEye,
           rightEyeOpenProb: openEye,
-          smilingProb: 0.2,
-          faceSizeRatio: faceSize,
-          sharpnessScore: sharpness,
-        ),
-      ChallengeType.winkLeftEye => FaceSnapshot(
-          faceCount: 1,
-          headEulerAngleY: 0,
-          leftEyeOpenProb: closedEye,
-          rightEyeOpenProb: openEye,
-          smilingProb: 0.2,
-          faceSizeRatio: faceSize,
-          sharpnessScore: sharpness,
-        ),
-      ChallengeType.winkRightEye => FaceSnapshot(
-          faceCount: 1,
-          headEulerAngleY: 0,
-          leftEyeOpenProb: openEye,
-          rightEyeOpenProb: closedEye,
           smilingProb: 0.2,
           faceSizeRatio: faceSize,
           sharpnessScore: sharpness,
@@ -237,46 +218,7 @@ void main() {
       expect(result.reason, contains('left'));
     });
 
-    test('wink fails if both eyes are closed or wrong eye is closed', () {
-      const bothClosed = FaceSnapshot(
-        faceCount: 1,
-        leftEyeOpenProb: 0.1,
-        rightEyeOpenProb: 0.1,
-        faceSizeRatio: 0.3,
-      );
-      expect(
-        validator
-            .validate(
-              challenge: ChallengeType.winkLeftEye,
-              snapshot: bothClosed,
-              lightProfile: LightProfile.dim,
-              config: baseConfig,
-            )
-            .passed,
-        isFalse,
-      );
-
-      const wrongEye = FaceSnapshot(
-        faceCount: 1,
-        leftEyeOpenProb: 0.9,
-        rightEyeOpenProb: 0.1,
-        faceSizeRatio: 0.3,
-      );
-      expect(
-        validator
-            .validate(
-              challenge: ChallengeType.winkLeftEye,
-              snapshot: wrongEye,
-              lightProfile: LightProfile.dim,
-              config: baseConfig,
-            )
-            .passed,
-        isFalse,
-      );
-    });
-
-    test('mirrorHeadYaw and swapEyes flags invert raw front-camera readings',
-        () {
+    test('mirrorHeadYaw flag inverts raw front-camera yaw readings', () {
       const mirroredConfig = ValidationConfig(
         mirrorHeadYaw: true,
         swapEyes: true,
@@ -295,25 +237,6 @@ void main() {
             .validate(
               challenge: ChallengeType.turnHeadLeft,
               snapshot: rawPositiveYaw,
-              lightProfile: LightProfile.bright,
-              config: mirroredConfig,
-            )
-            .passed,
-        isTrue,
-      );
-
-      // Raw right eye closed (0.1) & left open (0.9) becomes left closed when swapEyes=true.
-      const rawRightClosed = FaceSnapshot(
-        faceCount: 1,
-        leftEyeOpenProb: 0.9,
-        rightEyeOpenProb: 0.1,
-        faceSizeRatio: 0.3,
-      );
-      expect(
-        validator
-            .validate(
-              challenge: ChallengeType.winkLeftEye,
-              snapshot: rawRightClosed,
               lightProfile: LightProfile.bright,
               config: mirroredConfig,
             )

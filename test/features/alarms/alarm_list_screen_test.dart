@@ -100,5 +100,37 @@ void main() {
       expect(find.text('Repeat'), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    testWidgets('swiping an alarm card deletes it and cancels schedule',
+        (tester) async {
+      final repo = FakeAlarmRepository([
+        const Alarm(id: 3, hour: 7, minute: 15, label: 'Delete Me'),
+      ]);
+      final scheduler = FakeAlarmSchedulerPort();
+      addTearDown(repo.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            alarmRepositoryProvider.overrideWithValue(repo),
+            alarmSchedulerPortProvider.overrideWithValue(scheduler),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.dark(),
+            home: const AlarmListScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('07:15'), findsOneWidget);
+
+      await tester.drag(find.byType(Dismissible), const Offset(-500, 0));
+      await tester.pumpAndSettle();
+
+      expect(scheduler.cancelledIds, contains(3));
+      expect(await repo.getAlarmById(3), isNull);
+      expect(find.text('No alarms yet'), findsOneWidget);
+    });
   });
 }

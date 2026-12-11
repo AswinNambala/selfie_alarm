@@ -66,18 +66,64 @@ class AlarmListScreen extends ConsumerWidget {
                 const SizedBox(height: AppSpacing.lg),
               ],
               for (final alarm in state.alarms) ...[
-                _AlarmCard(
-                  alarm: alarm,
-                  onTap: () {
+                Dismissible(
+                  key: ValueKey('alarm_${alarm.id ?? alarm.hashCode}'),
+                  direction: DismissDirection.endToStart,
+                  background: Container(
+                    alignment: Alignment.centerRight,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.xl,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.error.withValues(alpha: 0.2),
+                      borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+                      border: Border.all(
+                        color: AppColors.error.withValues(alpha: 0.5),
+                      ),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          'Delete',
+                          style: TextStyle(
+                            color: AppColors.error,
+                            fontWeight: FontWeight.w700,
+                            fontSize: 15,
+                          ),
+                        ),
+                        SizedBox(width: AppSpacing.xs),
+                        Icon(
+                          Icons.delete_outline_rounded,
+                          color: AppColors.error,
+                          size: 24,
+                        ),
+                      ],
+                    ),
+                  ),
+                  onDismissed: (_) {
                     if (alarm.id != null) {
-                      context.push('/alarm/${alarm.id}/edit');
+                      ref
+                          .read(alarmListViewModelProvider.notifier)
+                          .deleteAlarm(alarm.id!);
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(content: Text('Alarm deleted')),
+                      );
                     }
                   },
-                  onToggle: (enabled) {
-                    ref
-                        .read(alarmListViewModelProvider.notifier)
-                        .toggleAlarm(alarm, isEnabled: enabled);
-                  },
+                  child: _AlarmCard(
+                    alarm: alarm,
+                    onTap: () {
+                      if (alarm.id != null) {
+                        context.push('/alarm/${alarm.id}/edit');
+                      }
+                    },
+                    onToggle: (enabled) {
+                      ref
+                          .read(alarmListViewModelProvider.notifier)
+                          .toggleAlarm(alarm, isEnabled: enabled);
+                    },
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.md),
               ],

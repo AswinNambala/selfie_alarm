@@ -10,9 +10,11 @@ import 'package:selfie_alarm/features/challenge/domain/light_profile.dart';
 import 'package:selfie_alarm/features/challenge/presentation/challenge_providers.dart';
 import 'package:selfie_alarm/features/challenge/presentation/challenge_view_model.dart';
 import 'package:selfie_alarm/features/ringing/presentation/ringing_providers.dart';
+import 'package:selfie_alarm/features/settings/presentation/settings_providers.dart';
 
 import '../alarms/fake_alarm_repository.dart';
 import '../ringing/ringing_view_model_test.dart';
+import '../settings/settings_view_model_test.dart';
 
 void main() {
   group('ChallengeViewModel', () {
@@ -40,6 +42,8 @@ void main() {
               .overrideWithValue(FakeAlarmSchedulerPort()),
           nativeAlarmBridgeProvider.overrideWithValue(bridge),
           photoCacheStoreProvider.overrideWithValue(cache),
+          settingsRepositoryProvider
+              .overrideWithValue(FakeSettingsRepository()),
         ],
       );
     });

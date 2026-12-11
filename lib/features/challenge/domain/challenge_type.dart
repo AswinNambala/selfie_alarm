@@ -1,4 +1,4 @@
-/// The five supported live-camera selfie challenges.
+/// The supported live-camera selfie challenges.
 enum ChallengeType {
   smile(
     id: 'smile',
@@ -17,18 +17,6 @@ enum ChallengeType {
     shortCue: 'Turn right',
     title: 'Turn Head Right',
     description: 'Keep both eyes open and turn your head right',
-  ),
-  winkLeftEye(
-    id: 'wink_left_eye',
-    shortCue: 'Wink left',
-    title: 'Close Left Eye',
-    description: 'Close your left eye and keep your right eye open',
-  ),
-  winkRightEye(
-    id: 'wink_right_eye',
-    shortCue: 'Wink right',
-    title: 'Close Right Eye',
-    description: 'Close your right eye and keep your left eye open',
   );
 
   const ChallengeType({

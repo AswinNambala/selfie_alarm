@@ -9,8 +9,10 @@ import 'package:selfie_alarm/features/alarms/presentation/alarm_providers.dart';
 import 'package:selfie_alarm/features/ringing/presentation/hold_to_confirm_button.dart';
 import 'package:selfie_alarm/features/ringing/presentation/ringing_providers.dart';
 import 'package:selfie_alarm/features/ringing/presentation/ringing_screen.dart';
+import 'package:selfie_alarm/features/settings/presentation/settings_providers.dart';
 
 import '../alarms/fake_alarm_repository.dart';
+import '../settings/settings_view_model_test.dart';
 import 'ringing_view_model_test.dart';
 
 void main() {
@@ -40,6 +42,8 @@ void main() {
                   .overrideWithValue(FakeAlarmSchedulerPort()),
               nativeAlarmBridgeProvider.overrideWithValue(bridge),
               photoCacheStoreProvider.overrideWithValue(cache),
+              settingsRepositoryProvider
+                  .overrideWithValue(FakeSettingsRepository()),
             ],
             child: Builder(
               builder: (context) {

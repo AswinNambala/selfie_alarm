@@ -98,11 +98,11 @@ class RingingViewModel extends Notifier<RingingState> {
     // Keep the exact same challenge if already initialized for the same alarm.
     final isSameAlarm =
         state.alarm != null && pending != null && state.alarm!.id == pending.id;
-    final settings = ref.read(settingsViewModelProvider).value;
-    final pool = enabledChallenges ??
-        settings?.enabledChallenges ??
-        ChallengeType.values.toSet();
-    final previousChallenge = _lastPickedChallenge ?? settings?.lastChallenge;
+    final settingsRepo = ref.read(settingsRepositoryProvider);
+    final loadedSettings = await settingsRepo.load();
+    final pool = enabledChallenges ?? loadedSettings.enabledChallenges;
+    final previousChallenge =
+        _lastPickedChallenge ?? loadedSettings.lastChallenge;
     final chosenChallenge = isSameAlarm
         ? state.challenge
         : picker.pick(
@@ -110,10 +110,10 @@ class RingingViewModel extends Notifier<RingingState> {
             previous: previousChallenge,
           );
     _lastPickedChallenge = chosenChallenge;
-    if (!isSameAlarm && settings != null) {
-      await ref
-          .read(settingsViewModelProvider.notifier)
-          .recordLastChallenge(chosenChallenge);
+    if (!isSameAlarm) {
+      await settingsRepo.save(
+        loadedSettings.copyWith(lastChallenge: chosenChallenge),
+      );
     }
 
     state = RingingState(
