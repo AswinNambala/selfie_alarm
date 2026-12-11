@@ -10,6 +10,7 @@ import '../../../core/utils/photo_cache_cleaner.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../challenge/domain/challenge_type.dart';
+import '../../challenge/presentation/challenge_animation.dart';
 import 'hold_to_confirm_button.dart';
 import 'ringing_providers.dart';
 import 'ringing_view_model.dart';
@@ -85,122 +86,103 @@ class _RingingScreenState extends ConsumerState<RingingScreen> {
       child: Scaffold(
         backgroundColor: AppColors.background,
         body: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.xl,
-              vertical: AppSpacing.lg,
-            ),
-            child: Column(
-              children: [
-                const SizedBox(height: AppSpacing.lg),
-                Text(
-                  timeString,
-                  style: textTheme.displayLarge?.copyWith(fontSize: 76),
-                ),
-                if (label.isNotEmpty) ...[
-                  const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    label,
-                    style: textTheme.headlineSmall?.copyWith(
-                      color: AppColors.textSecondary,
-                    ),
-                    textAlign: TextAlign.center,
+          child: CustomScrollView(
+            slivers: [
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.xl,
+                    vertical: AppSpacing.lg,
                   ),
-                ],
-                const Spacer(),
-                AppCard(
-                  highlighted: true,
-                  padding: const EdgeInsets.all(AppSpacing.xl),
                   child: Column(
                     children: [
-                      if (widget.challengePreviewBuilder != null)
-                        widget.challengePreviewBuilder!(state.challenge)
-                      else
-                        _DefaultChallengeBadge(challenge: state.challenge),
                       const SizedBox(height: AppSpacing.md),
                       Text(
-                        state.challenge.shortCue,
-                        style: textTheme.headlineLarge?.copyWith(
-                          color: AppColors.accent,
-                        ),
+                        timeString,
+                        style: textTheme.displayLarge?.copyWith(fontSize: 72),
                       ),
-                      const SizedBox(height: AppSpacing.xxs),
-                      Text(
-                        state.challenge.description,
-                        style: textTheme.bodyMedium,
-                        textAlign: TextAlign.center,
-                      ),
-                      if (state.failedAttempts > 0) ...[
-                        const SizedBox(height: AppSpacing.md),
-                        _AttemptStatusPill(
-                          failedAttempts: state.failedAttempts,
-                          reason: state.lastFailureReason,
+                      if (label.isNotEmpty) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          label,
+                          style: textTheme.headlineSmall?.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                          textAlign: TextAlign.center,
                         ),
                       ],
+                      const Spacer(),
+                      const SizedBox(height: AppSpacing.md),
+                      AppCard(
+                        highlighted: true,
+                        padding: const EdgeInsets.all(AppSpacing.lg),
+                        child: Column(
+                          children: [
+                            if (widget.challengePreviewBuilder != null)
+                              widget.challengePreviewBuilder!(state.challenge)
+                            else
+                              ChallengeAnimation(
+                                challenge: state.challenge,
+                                size: 120,
+                              ),
+                            const SizedBox(height: AppSpacing.sm),
+                            Text(
+                              state.challenge.shortCue,
+                              style: textTheme.headlineLarge?.copyWith(
+                                color: AppColors.accent,
+                              ),
+                            ),
+                            const SizedBox(height: AppSpacing.xxs),
+                            Text(
+                              state.challenge.description,
+                              style: textTheme.bodyMedium,
+                              textAlign: TextAlign.center,
+                            ),
+                            if (state.failedAttempts > 0) ...[
+                              const SizedBox(height: AppSpacing.sm),
+                              _AttemptStatusPill(
+                                failedAttempts: state.failedAttempts,
+                                reason: state.lastFailureReason,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      const Spacer(),
+                      if (state.errorMessage != null) ...[
+                        Text(
+                          state.errorMessage!,
+                          style: textTheme.bodyMedium?.copyWith(
+                            color: AppColors.error,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: AppSpacing.sm),
+                      ],
+                      AppButton(
+                        label: 'Take selfie',
+                        icon: Icons.camera_front_rounded,
+                        isLoading: state.phase == RingingPhase.unlocking,
+                        onPressed: _onTakeSelfie,
+                      ),
+                      if (state.showEmergencyOff) ...[
+                        const SizedBox(height: AppSpacing.md),
+                        HoldToConfirmButton(
+                          label: 'Emergency Off (hold 2s)',
+                          onConfirmed: _onEmergencyOff,
+                        ),
+                      ],
+                      const SizedBox(height: AppSpacing.xs),
                     ],
                   ),
                 ),
-                const Spacer(),
-                if (state.errorMessage != null) ...[
-                  Text(
-                    state.errorMessage!,
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: AppColors.error,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                ],
-                AppButton(
-                  label: 'Take selfie',
-                  icon: Icons.camera_front_rounded,
-                  isLoading: state.phase == RingingPhase.unlocking,
-                  onPressed: _onTakeSelfie,
-                ),
-                if (state.showEmergencyOff) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  HoldToConfirmButton(
-                    label: 'Emergency Off (hold 2s)',
-                    onConfirmed: _onEmergencyOff,
-                  ),
-                ],
-                const SizedBox(height: AppSpacing.sm),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
-    );
-  }
-}
-
-class _DefaultChallengeBadge extends StatelessWidget {
-  const _DefaultChallengeBadge({required this.challenge});
-
-  final ChallengeType challenge;
-
-  @override
-  Widget build(BuildContext context) {
-    final icon = switch (challenge) {
-      ChallengeType.smile => Icons.sentiment_very_satisfied_rounded,
-      ChallengeType.turnHeadLeft => Icons.turn_left_rounded,
-      ChallengeType.turnHeadRight => Icons.turn_right_rounded,
-      ChallengeType.winkLeftEye => Icons.visibility_off_rounded,
-      ChallengeType.winkRightEye => Icons.visibility_off_rounded,
-    };
-
-    return Container(
-      width: 112,
-      height: 112,
-      decoration: BoxDecoration(
-        color: AppColors.accentSubtle,
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: AppColors.accent.withValues(alpha: 0.5),
-          width: 2,
-        ),
-      ),
-      child: Icon(icon, size: 54, color: AppColors.accent),
     );
   }
 }

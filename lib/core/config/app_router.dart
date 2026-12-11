@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../features/alarms/presentation/alarm_edit_screen.dart';
 import '../../features/alarms/presentation/alarm_list_screen.dart';
+import '../../features/challenge/presentation/challenge_screen.dart';
 import '../../features/ringing/presentation/ringing_screen.dart';
 import '../../features/ringing/presentation/success_screen.dart';
 import '../widgets/design_system_gallery_screen.dart';
@@ -44,9 +45,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/challenge',
-        builder: (context, state) => const Scaffold(
-          body: Center(child: Text('Challenge camera (Phase 5)')),
-        ),
+        builder: (context, state) => const ChallengeScreen(),
       ),
       GoRoute(
         path: '/settings',
