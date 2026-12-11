@@ -172,14 +172,17 @@ class _AlarmEditScreenState extends ConsumerState<AlarmEditScreen> {
                     vertical: AppSpacing.md,
                   ),
                   child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: List.generate(7, (index) {
                       final day = index + 1;
-                      return AppDayChip(
-                        label: _dayLabels[index],
-                        semanticLabel: _dayNames[index],
-                        selected: state.repeatDays.contains(day),
-                        onTap: () => vm.toggleRepeatDay(day),
+                      return Expanded(
+                        child: Center(
+                          child: AppDayChip(
+                            label: _dayLabels[index],
+                            semanticLabel: _dayNames[index],
+                            selected: state.repeatDays.contains(day),
+                            onTap: () => vm.toggleRepeatDay(day),
+                          ),
+                        ),
                       );
                     }),
                   ),
@@ -207,6 +210,7 @@ class _AlarmEditScreenState extends ConsumerState<AlarmEditScreen> {
                     children: [
                       DropdownButtonFormField<String?>(
                         initialValue: state.soundUri,
+                        isExpanded: true,
                         decoration: const InputDecoration(
                           labelText: 'Alarm sound',
                           border: InputBorder.none,
@@ -220,7 +224,10 @@ class _AlarmEditScreenState extends ConsumerState<AlarmEditScreen> {
                             .map(
                               (opt) => DropdownMenuItem<String?>(
                                 value: opt.$1,
-                                child: Text(opt.$2),
+                                child: Text(
+                                  opt.$2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             )
                             .toList(),
