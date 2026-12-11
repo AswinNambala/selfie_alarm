@@ -5,8 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_colors.dart';
 import '../domain/challenge_type.dart';
 
-/// Swappable visual contract for challenge instructions.
-/// Replace the backing painter with a Rive/Lottie asset later without touching ViewModels.
+/// Swappable visual contract for the selfie challenge instruction.
 abstract class ChallengeVisualWidget extends StatefulWidget {
   const ChallengeVisualWidget({
     super.key,
@@ -18,11 +17,11 @@ abstract class ChallengeVisualWidget extends StatefulWidget {
   final double size;
 }
 
-/// Looping stylized face animation rendered with CustomPainter + AnimationController.
+/// Looping stylized smiling face rendered with CustomPainter + AnimationController.
 class ChallengeAnimation extends ChallengeVisualWidget {
   const ChallengeAnimation({
     super.key,
-    required super.challenge,
+    super.challenge = ChallengeType.smile,
     super.size = 132,
   });
 
@@ -39,7 +38,7 @@ class _ChallengeAnimationState extends State<ChallengeAnimation>
     super.initState();
     _controller = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 1800),
+      duration: const Duration(milliseconds: 1600),
     )..repeat();
   }
 
@@ -57,52 +56,10 @@ class _ChallengeAnimationState extends State<ChallengeAnimation>
       child: AnimatedBuilder(
         animation: _controller,
         builder: (context, _) {
-          // Smooth 0 -> 1 -> 0 breathing wave.
-          final wave =
-              0.5 - 0.5 * math.cos(_controller.value * 2 * math.pi);
-
-          final isTurnLeft = widget.challenge == ChallengeType.turnHeadLeft;
-          final isTurnRight = widget.challenge == ChallengeType.turnHeadRight;
-          final yawAngle = isTurnLeft
-              ? -0.45 * wave
-              : isTurnRight
-                  ? 0.45 * wave
-                  : 0.0;
-
-          final transform = Matrix4.identity()
-            ..setEntry(3, 2, 0.0025)
-            ..rotateY(yawAngle);
-
-          return Stack(
-            alignment: Alignment.center,
-            children: [
-              Transform(
-                alignment: Alignment.center,
-                transform: transform,
-                child: CustomPaint(
-                  size: Size.square(widget.size),
-                  painter: _StylizedFacePainter(
-                    challenge: widget.challenge,
-                    progress: wave,
-                  ),
-                ),
-              ),
-              if (isTurnLeft || isTurnRight)
-                Positioned(
-                  left: isTurnLeft ? 2 : null,
-                  right: isTurnRight ? 2 : null,
-                  child: Opacity(
-                    opacity: 0.45 + 0.55 * wave,
-                    child: Icon(
-                      isTurnLeft
-                          ? Icons.arrow_back_rounded
-                          : Icons.arrow_forward_rounded,
-                      color: AppColors.accent,
-                      size: widget.size * 0.22,
-                    ),
-                  ),
-                ),
-            ],
+          final wave = 0.5 - 0.5 * math.cos(_controller.value * 2 * math.pi);
+          return CustomPaint(
+            size: Size.square(widget.size),
+            painter: _SmileFacePainter(progress: wave),
           );
         },
       ),
@@ -110,13 +67,9 @@ class _ChallengeAnimationState extends State<ChallengeAnimation>
   }
 }
 
-class _StylizedFacePainter extends CustomPainter {
-  const _StylizedFacePainter({
-    required this.challenge,
-    required this.progress,
-  });
+class _SmileFacePainter extends CustomPainter {
+  const _SmileFacePainter({required this.progress});
 
-  final ChallengeType challenge;
   final double progress;
 
   @override
@@ -141,28 +94,27 @@ class _StylizedFacePainter extends CustomPainter {
     canvas.drawCircle(center, radius, headPaint);
     canvas.drawCircle(center, radius, headBorder);
 
-    // Subtle horizontal shift of facial features during head turn for 3D depth.
-    final shiftX = switch (challenge) {
-      ChallengeType.turnHeadLeft => -radius * 0.22 * progress,
-      ChallengeType.turnHeadRight => radius * 0.22 * progress,
-      _ => 0.0,
-    };
-
+    // Open eyes.
     final eyeY = center.dy - radius * 0.16;
     final eyeOffsetX = radius * 0.34;
-    final leftEyeCenter = Offset(center.dx - eyeOffsetX + shiftX, eyeY);
-    final rightEyeCenter = Offset(center.dx + eyeOffsetX + shiftX, eyeY);
+    final eyePaint = Paint()
+      ..color = AppColors.textPrimary
+      ..style = PaintingStyle.fill;
+    canvas.drawCircle(
+      Offset(center.dx - eyeOffsetX, eyeY),
+      radius * 0.12,
+      eyePaint,
+    );
+    canvas.drawCircle(
+      Offset(center.dx + eyeOffsetX, eyeY),
+      radius * 0.12,
+      eyePaint,
+    );
 
-    _drawEye(canvas, leftEyeCenter, radius * 0.12);
-    _drawEye(canvas, rightEyeCenter, radius * 0.12);
-
-    // Mouth / smile curve.
-    final mouthCenter = Offset(center.dx + shiftX, center.dy + radius * 0.26);
+    // Animated amber smile curve.
+    final mouthCenter = Offset(center.dx, center.dy + radius * 0.24);
     final mouthWidth = radius * 0.56;
-    final isSmile = challenge == ChallengeType.smile;
-    final curveDepth = isSmile
-        ? radius * (0.06 + 0.28 * progress)
-        : radius * 0.08;
+    final curveDepth = radius * (0.08 + 0.28 * progress);
 
     final mouthPath = Path()
       ..moveTo(mouthCenter.dx - mouthWidth / 2, mouthCenter.dy)
@@ -174,23 +126,15 @@ class _StylizedFacePainter extends CustomPainter {
       );
 
     final mouthPaint = Paint()
-      ..color = isSmile ? AppColors.accent : AppColors.textSecondary
+      ..color = AppColors.accent
       ..style = PaintingStyle.stroke
-      ..strokeWidth = isSmile ? 3.4 : 2.4
+      ..strokeWidth = 3.4
       ..strokeCap = StrokeCap.round;
     canvas.drawPath(mouthPath, mouthPaint);
   }
 
-  void _drawEye(Canvas canvas, Offset center, double eyeRadius) {
-    final eyePaint = Paint()
-      ..color = AppColors.textPrimary
-      ..style = PaintingStyle.fill;
-    canvas.drawCircle(center, eyeRadius, eyePaint);
-  }
-
   @override
-  bool shouldRepaint(covariant _StylizedFacePainter oldDelegate) {
-    return oldDelegate.challenge != challenge ||
-        oldDelegate.progress != progress;
+  bool shouldRepaint(covariant _SmileFacePainter oldDelegate) {
+    return oldDelegate.progress != progress;
   }
 }

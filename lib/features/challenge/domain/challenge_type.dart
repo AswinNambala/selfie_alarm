@@ -1,22 +1,10 @@
-/// The supported live-camera selfie challenges.
+/// The single live-camera selfie challenge required to turn off an alarm.
 enum ChallengeType {
   smile(
     id: 'smile',
     shortCue: 'Smile',
     title: 'Big Smile',
     description: 'Open both eyes and smile at the camera',
-  ),
-  turnHeadLeft(
-    id: 'turn_head_left',
-    shortCue: 'Turn left',
-    title: 'Turn Head Left',
-    description: 'Keep both eyes open and turn your head left',
-  ),
-  turnHeadRight(
-    id: 'turn_head_right',
-    shortCue: 'Turn right',
-    title: 'Turn Head Right',
-    description: 'Keep both eyes open and turn your head right',
   );
 
   const ChallengeType({
@@ -30,12 +18,4 @@ enum ChallengeType {
   final String shortCue;
   final String title;
   final String description;
-
-  static ChallengeType? fromId(String? id) {
-    if (id == null) return null;
-    for (final value in ChallengeType.values) {
-      if (value.id == id) return value;
-    }
-    return null;
-  }
 }

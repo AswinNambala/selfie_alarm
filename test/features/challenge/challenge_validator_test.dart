@@ -8,76 +8,35 @@ import 'package:selfie_alarm/features/challenge/domain/validation_config.dart';
 
 void main() {
   const validator = ChallengeValidator();
-  // Use unmirrored config for deterministic base matrix, then explicitly test mirroring flags.
-  const baseConfig = ValidationConfig(
-    mirrorHeadYaw: false,
-    swapEyes: false,
-  );
+  const config = ValidationConfig();
 
-  FaceSnapshot passingSnapshotFor(
-    ChallengeType challenge,
-    LightProfile profile,
-  ) {
-    final thresholds = baseConfig.thresholdsFor(profile);
-    final faceSize = thresholds.minFaceSizeRatio + 0.05;
-    final openEye = (thresholds.eyeOpenMinProb + 0.15).clamp(0.0, 1.0);
-    final sharpness = profile == LightProfile.dark ? 0.0 : 0.8;
-
-    return switch (challenge) {
-      ChallengeType.smile => FaceSnapshot(
+  group('ChallengeValidator — easy smile across all light profiles', () {
+    for (final profile in LightProfile.values) {
+      test('natural smile passes in ${profile.name} profile', () {
+        final thresholds = config.thresholdsFor(profile);
+        final snapshot = FaceSnapshot(
           faceCount: 1,
-          headEulerAngleY: 0,
-          leftEyeOpenProb: openEye,
-          rightEyeOpenProb: openEye,
-          smilingProb: (thresholds.smileMinProb + 0.1).clamp(0.0, 1.0),
-          faceSizeRatio: faceSize,
-          sharpnessScore: sharpness,
-        ),
-      ChallengeType.turnHeadLeft => FaceSnapshot(
-          faceCount: 1,
-          headEulerAngleY: -(thresholds.headTurnMinDegrees + 5),
-          leftEyeOpenProb: openEye,
-          rightEyeOpenProb: openEye,
-          smilingProb: 0.2,
-          faceSizeRatio: faceSize,
-          sharpnessScore: sharpness,
-        ),
-      ChallengeType.turnHeadRight => FaceSnapshot(
-          faceCount: 1,
-          headEulerAngleY: thresholds.headTurnMinDegrees + 5,
-          leftEyeOpenProb: openEye,
-          rightEyeOpenProb: openEye,
-          smilingProb: 0.2,
-          faceSizeRatio: faceSize,
-          sharpnessScore: sharpness,
-        ),
-    };
-  }
-
-  group('ChallengeValidator — full matrix (every challenge x every light profile)',
-      () {
-    for (final challenge in ChallengeType.values) {
-      for (final profile in LightProfile.values) {
-        test('${challenge.name} passes in ${profile.name} profile', () {
-          final snapshot = passingSnapshotFor(challenge, profile);
-          final result = validator.validate(
-            challenge: challenge,
-            snapshot: snapshot,
-            lightProfile: profile,
-            config: baseConfig,
-          );
-          expect(result.passed, isTrue, reason: result.reason);
-          expect(result.progress, 1.0);
-        });
-      }
+          leftEyeOpenProb: thresholds.eyeOpenMinProb + 0.1,
+          rightEyeOpenProb: thresholds.eyeOpenMinProb + 0.1,
+          smilingProb: thresholds.smileMinProb + 0.05,
+          faceSizeRatio: thresholds.minFaceSizeRatio + 0.05,
+        );
+        final result = validator.validate(
+          challenge: ChallengeType.smile,
+          snapshot: snapshot,
+          lightProfile: profile,
+          config: config,
+        );
+        expect(result.passed, isTrue, reason: result.reason);
+        expect(result.progress, 1.0);
+      });
     }
   });
 
-  group('ChallengeValidator — failure rules & edge cases', () {
+  group('ChallengeValidator — failure rules', () {
     test('fails when faceCount is 0 or > 1 even in dark profile', () {
       for (final count in [0, 2, 3]) {
         final result = validator.validate(
-          challenge: ChallengeType.smile,
           snapshot: FaceSnapshot(
             faceCount: count,
             smilingProb: 0.99,
@@ -86,7 +45,6 @@ void main() {
             faceSizeRatio: 0.4,
           ),
           lightProfile: LightProfile.dark,
-          config: baseConfig,
         );
         expect(result.passed, isFalse);
       }
@@ -95,20 +53,17 @@ void main() {
     test('fails when face is too small; dark profile allows smaller faces', () {
       const snapshot = FaceSnapshot(
         faceCount: 1,
-        smilingProb: 0.9,
-        leftEyeOpenProb: 0.9,
-        rightEyeOpenProb: 0.9,
-        faceSizeRatio: 0.16,
-        sharpnessScore: 0.9,
+        smilingProb: 0.4,
+        leftEyeOpenProb: 0.8,
+        rightEyeOpenProb: 0.8,
+        faceSizeRatio: 0.13,
       );
 
       expect(
         validator
             .validate(
-              challenge: ChallengeType.smile,
               snapshot: snapshot,
               lightProfile: LightProfile.bright,
-              config: baseConfig,
             )
             .passed,
         isFalse,
@@ -116,54 +71,18 @@ void main() {
       expect(
         validator
             .validate(
-              challenge: ChallengeType.smile,
               snapshot: snapshot,
               lightProfile: LightProfile.dark,
-              config: baseConfig,
             )
             .passed,
         isTrue,
       );
     });
 
-    test('blur/sharpness fails in bright profile but is skipped in dark', () {
-      const blurry = FaceSnapshot(
+    test('requires both eyes open', () {
+      const eyesClosed = FaceSnapshot(
         faceCount: 1,
-        smilingProb: 0.9,
-        leftEyeOpenProb: 0.9,
-        rightEyeOpenProb: 0.9,
-        faceSizeRatio: 0.3,
-        sharpnessScore: 0.05,
-      );
-
-      expect(
-        validator
-            .validate(
-              challenge: ChallengeType.smile,
-              snapshot: blurry,
-              lightProfile: LightProfile.bright,
-              config: baseConfig,
-            )
-            .passed,
-        isFalse,
-      );
-      expect(
-        validator
-            .validate(
-              challenge: ChallengeType.smile,
-              snapshot: blurry,
-              lightProfile: LightProfile.dark,
-              config: baseConfig,
-            )
-            .passed,
-        isTrue,
-      );
-    });
-
-    test('smile and head turns require both eyes open', () {
-      const eyesClosedSmile = FaceSnapshot(
-        faceCount: 1,
-        smilingProb: 0.95,
+        smilingProb: 0.8,
         leftEyeOpenProb: 0.1,
         rightEyeOpenProb: 0.9,
         faceSizeRatio: 0.3,
@@ -171,92 +90,30 @@ void main() {
       expect(
         validator
             .validate(
-              challenge: ChallengeType.smile,
-              snapshot: eyesClosedSmile,
+              snapshot: eyesClosed,
               lightProfile: LightProfile.bright,
-              config: baseConfig,
-            )
-            .passed,
-        isFalse,
-      );
-
-      const eyesClosedTurn = FaceSnapshot(
-        faceCount: 1,
-        headEulerAngleY: -28,
-        leftEyeOpenProb: 0.9,
-        rightEyeOpenProb: 0.1,
-        faceSizeRatio: 0.3,
-      );
-      expect(
-        validator
-            .validate(
-              challenge: ChallengeType.turnHeadLeft,
-              snapshot: eyesClosedTurn,
-              lightProfile: LightProfile.bright,
-              config: baseConfig,
             )
             .passed,
         isFalse,
       );
     });
 
-    test('head turn fails when turning in the wrong direction', () {
-      const turnedRight = FaceSnapshot(
+    test('accepts a light/medium smile (0.35) in bright light', () {
+      const lightSmile = FaceSnapshot(
         faceCount: 1,
-        headEulerAngleY: 30,
-        leftEyeOpenProb: 0.9,
-        rightEyeOpenProb: 0.9,
-        faceSizeRatio: 0.3,
-      );
-      final result = validator.validate(
-        challenge: ChallengeType.turnHeadLeft,
-        snapshot: turnedRight,
-        lightProfile: LightProfile.bright,
-        config: baseConfig,
-      );
-      expect(result.passed, isFalse);
-      expect(result.reason, contains('left'));
-    });
-
-    test('mirrorHeadYaw flag inverts raw front-camera yaw readings', () {
-      const mirroredConfig = ValidationConfig(
-        mirrorHeadYaw: true,
-        swapEyes: true,
-      );
-
-      // Raw yaw +28 becomes -28 when mirrored -> matches turnHeadLeft.
-      const rawPositiveYaw = FaceSnapshot(
-        faceCount: 1,
-        headEulerAngleY: 28,
-        leftEyeOpenProb: 0.9,
-        rightEyeOpenProb: 0.9,
-        faceSizeRatio: 0.3,
+        smilingProb: 0.35,
+        leftEyeOpenProb: 0.7,
+        rightEyeOpenProb: 0.7,
+        faceSizeRatio: 0.25,
       );
       expect(
         validator
             .validate(
-              challenge: ChallengeType.turnHeadLeft,
-              snapshot: rawPositiveYaw,
+              snapshot: lightSmile,
               lightProfile: LightProfile.bright,
-              config: mirroredConfig,
             )
             .passed,
         isTrue,
-      );
-    });
-
-    test('sensitivity presets scale thresholds monotonically', () {
-      final easy = ValidationConfig.forSensitivity(ChallengeSensitivity.easy);
-      final normal =
-          ValidationConfig.forSensitivity(ChallengeSensitivity.normal);
-      final strict =
-          ValidationConfig.forSensitivity(ChallengeSensitivity.strict);
-
-      expect(easy.bright.smileMinProb, lessThan(normal.bright.smileMinProb));
-      expect(normal.bright.smileMinProb, lessThan(strict.bright.smileMinProb));
-      expect(
-        easy.bright.headTurnMinDegrees,
-        lessThan(strict.bright.headTurnMinDegrees),
       );
     });
   });

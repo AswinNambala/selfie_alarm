@@ -6,9 +6,7 @@ import '../../../core/utils/photo_cache_cleaner.dart';
 import '../../alarms/domain/next_occurrence_calculator.dart';
 import '../../alarms/presentation/alarm_providers.dart';
 import '../../challenge/domain/challenge_type.dart';
-import '../../settings/presentation/settings_providers.dart';
 import '../domain/ringing_timeout_policy.dart';
-import 'ringing_providers.dart';
 
 enum RingingPhase {
   loading,
@@ -67,19 +65,12 @@ class RingingState {
 
 /// ViewModel orchestrating the lock-screen ringing flow, attempts, and dismissal.
 class RingingViewModel extends Notifier<RingingState> {
-  ChallengeType? _lastPickedChallenge;
-
   @override
   RingingState build() => const RingingState();
 
-  /// Loads the currently ringing native alarm and selects ONE challenge for it.
-  /// Retries reuse the same challenge until the alarm ends.
-  Future<void> initialize({
-    Set<ChallengeType>? enabledChallenges,
-    DateTime? now,
-  }) async {
+  /// Loads the currently ringing native alarm for the Big Smile challenge.
+  Future<void> initialize({DateTime? now}) async {
     final bridge = ref.read(nativeAlarmBridgeProvider);
-    final picker = ref.read(challengePickerProvider);
     final pending = await bridge.getPendingRingingAlarm();
     final referenceNow = now ?? DateTime.now();
 
@@ -95,26 +86,8 @@ class RingingViewModel extends Notifier<RingingState> {
       return;
     }
 
-    // Keep the exact same challenge if already initialized for the same alarm.
     final isSameAlarm =
         state.alarm != null && pending != null && state.alarm!.id == pending.id;
-    final settingsRepo = ref.read(settingsRepositoryProvider);
-    final loadedSettings = await settingsRepo.load();
-    final pool = enabledChallenges ?? loadedSettings.enabledChallenges;
-    final previousChallenge =
-        _lastPickedChallenge ?? loadedSettings.lastChallenge;
-    final chosenChallenge = isSameAlarm
-        ? state.challenge
-        : picker.pick(
-            enabledChallenges: pool,
-            previous: previousChallenge,
-          );
-    _lastPickedChallenge = chosenChallenge;
-    if (!isSameAlarm) {
-      await settingsRepo.save(
-        loadedSettings.copyWith(lastChallenge: chosenChallenge),
-      );
-    }
 
     state = RingingState(
       alarm: pending ??
@@ -126,7 +99,7 @@ class RingingViewModel extends Notifier<RingingState> {
             repeatDaysBitmask: 0,
             startedAtMillis: referenceNow.millisecondsSinceEpoch,
           ),
-      challenge: chosenChallenge,
+      challenge: ChallengeType.smile,
       failedAttempts: isSameAlarm ? state.failedAttempts : 0,
       phase: RingingPhase.ringing,
     );

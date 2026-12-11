@@ -1,7 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../settings/domain/app_settings.dart';
-import '../../settings/presentation/settings_providers.dart';
 import '../data/screen_brightness_controller.dart';
 import '../domain/challenge_validator.dart';
 import '../domain/validation_config.dart';
@@ -12,9 +10,7 @@ final challengeValidatorProvider = Provider<ChallengeValidator>((ref) {
 });
 
 final validationConfigProvider = Provider<ValidationConfig>((ref) {
-  final settings =
-      ref.watch(settingsViewModelProvider).value ?? const AppSettings();
-  return settings.toValidationConfig();
+  return const ValidationConfig();
 });
 
 final fillLightBrightnessControllerProvider =

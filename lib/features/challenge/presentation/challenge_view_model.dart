@@ -28,7 +28,6 @@ class ChallengeState {
     this.holdProgress = 0.0,
     this.remainingSeconds = 20,
     this.isCapturingStill = false,
-    this.debugOverlayVisible = false,
     this.outcome = ChallengeAttemptOutcome.active,
     this.failureReason,
   });
@@ -39,11 +38,10 @@ class ChallengeState {
   final FaceSnapshot? liveSnapshot;
   final ValidationResult? liveResult;
 
-  /// Progress (0.0..1.0) of holding the valid pose for ~0.7s before still capture.
+  /// Progress (0.0..1.0) of holding the smile before still capture.
   final double holdProgress;
   final int remainingSeconds;
   final bool isCapturingStill;
-  final bool debugOverlayVisible;
   final ChallengeAttemptOutcome outcome;
   final String? failureReason;
 
@@ -58,7 +56,6 @@ class ChallengeState {
     double? holdProgress,
     int? remainingSeconds,
     bool? isCapturingStill,
-    bool? debugOverlayVisible,
     ChallengeAttemptOutcome? outcome,
     String? failureReason,
     bool clearFailureReason = false,
@@ -72,7 +69,6 @@ class ChallengeState {
       holdProgress: holdProgress ?? this.holdProgress,
       remainingSeconds: remainingSeconds ?? this.remainingSeconds,
       isCapturingStill: isCapturingStill ?? this.isCapturingStill,
-      debugOverlayVisible: debugOverlayVisible ?? this.debugOverlayVisible,
       outcome: outcome ?? this.outcome,
       failureReason:
           clearFailureReason ? null : (failureReason ?? this.failureReason),
@@ -80,24 +76,17 @@ class ChallengeState {
   }
 }
 
-/// ViewModel managing the live selfie challenge attempt, hold timer, fill light, and still verification.
+/// ViewModel managing the live smile challenge attempt, hold timer, fill light, and still verification.
 class ChallengeViewModel extends Notifier<ChallengeState> {
   DateTime? _holdStartedAt;
 
   @override
   ChallengeState build() {
-    // Keep config synced without rebuilding/resetting an active challenge attempt.
-    ref.listen<ValidationConfig>(validationConfigProvider, (_, nextConfig) {
-      state = state.copyWith(config: nextConfig);
-    });
-
-    final activeChallenge = ref.read(ringingViewModelProvider).challenge;
     final currentConfig = ref.read(validationConfigProvider);
     return ChallengeState(
-      challenge: activeChallenge,
+      challenge: ChallengeType.smile,
       config: currentConfig,
       remainingSeconds: currentConfig.attemptTimeout.inSeconds,
-      debugOverlayVisible: currentConfig.showDebugOverlay,
     );
   }
 
@@ -113,17 +102,16 @@ class ChallengeViewModel extends Notifier<ChallengeState> {
     final initialProfile = LuminanceAnalyzer.initialProfileForTime(referenceNow);
 
     state = ChallengeState(
-      challenge: challenge,
+      challenge: ChallengeType.smile,
       lightProfile: initialProfile,
       config: cfg,
       remainingSeconds: cfg.attemptTimeout.inSeconds,
-      debugOverlayVisible: cfg.showDebugOverlay,
       outcome: ChallengeAttemptOutcome.active,
     );
   }
 
   /// Processes a throttled live camera frame snapshot.
-  /// Returns true when the pose has held for [ValidationConfig.holdDuration] and a still should be captured.
+  /// Returns true when the smile has held for [ValidationConfig.holdDuration] and a still should be captured.
   bool processLiveSnapshot(
     FaceSnapshot snapshot, {
     DateTime? now,
@@ -140,7 +128,7 @@ class ChallengeViewModel extends Notifier<ChallengeState> {
     );
     final validator = ref.read(challengeValidatorProvider);
     final result = validator.validate(
-      challenge: state.challenge,
+      challenge: ChallengeType.smile,
       snapshot: snapshot,
       lightProfile: profile,
       config: state.config,
@@ -175,7 +163,7 @@ class ChallengeViewModel extends Notifier<ChallengeState> {
     return nextOutcome == ChallengeAttemptOutcome.readyToCaptureStill;
   }
 
-  /// Re-runs the exact same [ChallengeValidator] on the captured still image.
+  /// Re-runs [ChallengeValidator] on the captured still image.
   /// Always deletes failed photos immediately; deletes successful photos as soon as alarm stops.
   Future<bool> evaluateCapturedStill({
     required FaceSnapshot stillSnapshot,
@@ -184,7 +172,7 @@ class ChallengeViewModel extends Notifier<ChallengeState> {
     final validator = ref.read(challengeValidatorProvider);
     final cacheStore = ref.read(photoCacheStoreProvider);
     final result = validator.validate(
-      challenge: state.challenge,
+      challenge: ChallengeType.smile,
       snapshot: stillSnapshot,
       lightProfile: state.lightProfile,
       config: state.config,
@@ -239,26 +227,6 @@ class ChallengeViewModel extends Notifier<ChallengeState> {
       isCapturingStill: false,
       outcome: ChallengeAttemptOutcome.failed,
       failureReason: reason,
-    );
-  }
-
-  void toggleDebugOverlay() {
-    state = state.copyWith(debugOverlayVisible: !state.debugOverlayVisible);
-  }
-
-  void toggleMirrorHeadYaw() {
-    state = state.copyWith(
-      config: state.config.copyWith(
-        mirrorHeadYaw: !state.config.mirrorHeadYaw,
-      ),
-    );
-  }
-
-  void toggleSwapEyes() {
-    state = state.copyWith(
-      config: state.config.copyWith(
-        swapEyes: !state.config.swapEyes,
-      ),
     );
   }
 }
