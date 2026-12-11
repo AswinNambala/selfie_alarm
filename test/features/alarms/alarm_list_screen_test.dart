@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:selfie_alarm/core/theme/app_theme.dart';
 import 'package:selfie_alarm/features/alarms/domain/alarm.dart';
+import 'package:selfie_alarm/features/alarms/presentation/alarm_edit_screen.dart';
 import 'package:selfie_alarm/features/alarms/presentation/alarm_list_screen.dart';
 import 'package:selfie_alarm/features/alarms/presentation/alarm_providers.dart';
 
@@ -70,6 +71,34 @@ void main() {
       expect(scheduler.cancelledIds, contains(1));
       final updated = await repo.getAlarmById(1);
       expect(updated?.isEnabled, isFalse);
+    });
+
+    testWidgets('AlarmEditScreen renders repeat days without overflow on 360dp width',
+        (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+
+      final repo = FakeAlarmRepository();
+      final scheduler = FakeAlarmSchedulerPort();
+      addTearDown(repo.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            alarmRepositoryProvider.overrideWithValue(repo),
+            alarmSchedulerPortProvider.overrideWithValue(scheduler),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.dark(),
+            home: const AlarmEditScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Repeat'), findsOneWidget);
+      expect(tester.takeException(), isNull);
     });
   });
 }

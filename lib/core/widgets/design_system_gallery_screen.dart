@@ -72,22 +72,25 @@ class _DesignSystemGalleryScreenState extends State<DesignSystemGalleryScreen> {
               vertical: AppSpacing.md,
             ),
             child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: List.generate(_dayLabels.length, (index) {
                 final day = index + 1;
                 final isSelected = _selectedDays.contains(day);
-                return AppDayChip(
-                  label: _dayLabels[index],
-                  selected: isSelected,
-                  onTap: () {
-                    setState(() {
-                      if (isSelected) {
-                        _selectedDays.remove(day);
-                      } else {
-                        _selectedDays.add(day);
-                      }
-                    });
-                  },
+                return Expanded(
+                  child: Center(
+                    child: AppDayChip(
+                      label: _dayLabels[index],
+                      selected: isSelected,
+                      onTap: () {
+                        setState(() {
+                          if (isSelected) {
+                            _selectedDays.remove(day);
+                          } else {
+                            _selectedDays.add(day);
+                          }
+                        });
+                      },
+                    ),
+                  ),
                 );
               }),
             ),
