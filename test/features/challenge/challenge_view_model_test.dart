@@ -140,5 +140,45 @@ void main() {
       );
       expect(container.read(ringingViewModelProvider).failedAttempts, 1);
     });
+
+    test(
+      'keeps the exact challenge from RingingViewModel even when settings finish loading later',
+      () async {
+        final t0 = DateTime(2026, 5, 11, 7, 0, 5);
+        await container
+            .read(ringingViewModelProvider.notifier)
+            .initialize(
+              enabledChallenges: const {ChallengeType.turnHeadLeft},
+              now: t0,
+            );
+
+        expect(
+          container.read(ringingViewModelProvider).challenge,
+          ChallengeType.turnHeadLeft,
+        );
+
+        final vm = container.read(challengeViewModelProvider.notifier);
+        vm.startAttempt(
+          container.read(ringingViewModelProvider).challenge,
+          now: t0,
+        );
+        expect(
+          container.read(challengeViewModelProvider).challenge,
+          ChallengeType.turnHeadLeft,
+        );
+
+        // Trigger settings load / sensitivity change after attempt already started.
+        await container.read(settingsViewModelProvider.future);
+        await container
+            .read(settingsViewModelProvider.notifier)
+            .setShowDebugOverlay(true);
+
+        // Challenge must NEVER reset back to smile.
+        expect(
+          container.read(challengeViewModelProvider).challenge,
+          ChallengeType.turnHeadLeft,
+        );
+      },
+    );
   });
 }

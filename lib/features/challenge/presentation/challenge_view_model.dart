@@ -86,8 +86,18 @@ class ChallengeViewModel extends Notifier<ChallengeState> {
 
   @override
   ChallengeState build() {
+    // Keep config synced without rebuilding/resetting an active challenge attempt.
+    ref.listen<ValidationConfig>(validationConfigProvider, (_, nextConfig) {
+      state = state.copyWith(config: nextConfig);
+    });
+
+    final activeChallenge = ref.read(ringingViewModelProvider).challenge;
+    final currentConfig = ref.read(validationConfigProvider);
     return ChallengeState(
-      config: ref.watch(validationConfigProvider),
+      challenge: activeChallenge,
+      config: currentConfig,
+      remainingSeconds: currentConfig.attemptTimeout.inSeconds,
+      debugOverlayVisible: currentConfig.showDebugOverlay,
     );
   }
 
