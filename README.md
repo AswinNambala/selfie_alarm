@@ -1,17 +1,16 @@
-# selfie_alarm
+# Selfie Alarm
 
-A new Flutter project.
+An Android-only alarm clock where alarms can only be dismissed by completing a live-camera selfie challenge (Smile, Turn Head Left/Right, or Left/Right Eye Wink). No snooze. All face processing runs on-device, and captured photos are stored only in app cache and deleted immediately.
 
-## Getting Started
+## Architecture
+- **Pattern:** MVVM, feature-first (`lib/core`, `lib/features/{alarms,ringing,challenge,settings,onboarding}`)
+- **State Management:** `flutter_riverpod` (`Notifier` / `AsyncNotifier`)
+- **Navigation:** `go_router`
+- **Persistence:** `drift` (SQLite) + Android `SharedPreferences` mirror for native boot rescheduling
+- **Native Alarm Engine:** Android Kotlin (`AlarmManager.setAlarmClock`, foreground `AlarmRingService`, lock-screen `RingActivity`)
 
-This project is a starting point for a Flutter application.
-
-A few resources to get you started if this is your first Flutter project:
-
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+## Setup
+1. Ensure Flutter SDK and Android SDK (API 26+) are installed.
+2. Run `flutter pub get`.
+3. Run `dart run build_runner build --delete-conflicting-outputs`.
+4. Run `flutter analyze` and `flutter test`.
