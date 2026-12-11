@@ -173,44 +173,6 @@ class SettingsScreen extends ConsumerWidget {
                   ],
                 ),
               ),
-              const SizedBox(height: AppSpacing.xl),
-              const SectionHeader(
-                title: 'Calibration',
-                subtitle:
-                    'Show live head angle, eye/smile probabilities, and luminance on camera',
-              ),
-              const SizedBox(height: AppSpacing.sm),
-              AppCard(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.lg,
-                  vertical: AppSpacing.sm,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            'Debug calibration overlay',
-                            style: Theme.of(context).textTheme.titleMedium,
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            'You can also long-press the challenge banner on camera',
-                            style: Theme.of(context).textTheme.bodyMedium,
-                          ),
-                        ],
-                      ),
-                    ),
-                    AppSwitch(
-                      value: settings.showDebugOverlay,
-                      semanticLabel: 'Debug calibration overlay',
-                      onChanged: settingsVm.setShowDebugOverlay,
-                    ),
-                  ],
-                ),
-              ),
             ],
           );
         },

@@ -122,7 +122,7 @@ class ChallengeValidator {
       return const ValidationResult.pass('Great smile!');
     }
     return ValidationResult.fail(
-      'Give a bigger smile',
+      'Smile naturally',
       progress: (smile / thresholds.smileMinProb).clamp(0.0, 0.95),
     );
   }

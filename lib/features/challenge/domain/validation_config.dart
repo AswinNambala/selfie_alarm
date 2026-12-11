@@ -34,7 +34,7 @@ class ProfileThresholds {
     // factor < 1 relaxes thresholds (easy), factor > 1 tightens them (strict).
     return ProfileThresholds(
       minFaceSizeRatio: (minFaceSizeRatio * factor).clamp(0.12, 0.35),
-      smileMinProb: (smileMinProb * factor).clamp(0.35, 0.9),
+      smileMinProb: (smileMinProb * factor).clamp(0.20, 0.75),
       headTurnMinDegrees: (headTurnMinDegrees * factor).clamp(12.0, 32.0),
       eyeOpenMinProb: (eyeOpenMinProb * factor).clamp(0.3, 0.8),
       eyeClosedMaxProb: (eyeClosedMaxProb / factor).clamp(0.15, 0.45),
@@ -50,7 +50,7 @@ class ValidationConfig {
   const ValidationConfig({
     this.bright = const ProfileThresholds(
       minFaceSizeRatio: 0.22,
-      smileMinProb: 0.72,
+      smileMinProb: 0.45,
       headTurnMinDegrees: 22.0,
       eyeOpenMinProb: 0.55,
       eyeClosedMaxProb: 0.25,
@@ -59,7 +59,7 @@ class ValidationConfig {
     ),
     this.dim = const ProfileThresholds(
       minFaceSizeRatio: 0.18,
-      smileMinProb: 0.60,
+      smileMinProb: 0.38,
       headTurnMinDegrees: 20.0,
       eyeOpenMinProb: 0.45,
       eyeClosedMaxProb: 0.30,
@@ -68,7 +68,7 @@ class ValidationConfig {
     ),
     this.dark = const ProfileThresholds(
       minFaceSizeRatio: 0.14,
-      smileMinProb: 0.50,
+      smileMinProb: 0.30,
       headTurnMinDegrees: 18.0,
       eyeOpenMinProb: 0.35,
       eyeClosedMaxProb: 0.35,

@@ -248,7 +248,6 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
   Widget build(BuildContext context) {
     final challengeState = ref.watch(challengeViewModelProvider);
     final ringingState = ref.watch(ringingViewModelProvider);
-    final vm = ref.read(challengeViewModelProvider.notifier);
     final textTheme = Theme.of(context).textTheme;
 
     final fillLight = challengeState.fillLightActive;
@@ -334,76 +333,56 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
                   ),
                 ),
 
-                // Top instruction bar (long-press to toggle calibration debug overlay).
+                // Top instruction banner.
                 Positioned(
                   top: AppSpacing.md,
                   left: AppSpacing.md,
                   right: AppSpacing.md,
-                  child: GestureDetector(
-                    onLongPress: vm.toggleDebugOverlay,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                        vertical: AppSpacing.sm,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.sm,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.background.withValues(alpha: 0.78),
+                      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+                      border: Border.all(
+                        color: AppColors.accent.withValues(alpha: 0.4),
                       ),
-                      decoration: BoxDecoration(
-                        color: AppColors.background.withValues(alpha: 0.78),
-                        borderRadius:
-                            BorderRadius.circular(AppSpacing.radiusMd),
-                        border: Border.all(
-                          color: AppColors.accent.withValues(alpha: 0.4),
+                    ),
+                    child: Row(
+                      children: [
+                        ChallengeAnimation(
+                          challenge: challengeState.challenge,
+                          size: 56,
                         ),
-                      ),
-                      child: Row(
-                        children: [
-                          ChallengeAnimation(
-                            challenge: challengeState.challenge,
-                            size: 56,
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  challengeState.challenge.shortCue,
-                                  style: textTheme.headlineSmall?.copyWith(
-                                    color: AppColors.accent,
-                                  ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                challengeState.challenge.shortCue,
+                                style: textTheme.headlineSmall?.copyWith(
+                                  color: AppColors.accent,
                                 ),
-                                Text(
-                                  challengeState.liveResult?.reason ??
-                                      'Hold steady for a moment',
-                                  style: textTheme.bodyMedium?.copyWith(
-                                    color: AppColors.textPrimary,
-                                  ),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                              ),
+                              Text(
+                                challengeState.liveResult?.reason ??
+                                    'Hold steady for a moment',
+                                style: textTheme.bodyMedium?.copyWith(
+                                  color: AppColors.textPrimary,
                                 ),
-                              ],
-                            ),
+                                maxLines: 2,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ],
                           ),
-                          _CountdownBadge(
-                            seconds: challengeState.remainingSeconds,
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
-
-                // Hidden debug calibration overlay for physical-device tuning.
-                if (challengeState.debugOverlayVisible)
-                  Positioned(
-                    top: 112,
-                    left: AppSpacing.md,
-                    right: AppSpacing.md,
-                    child: _DebugCalibrationOverlay(
-                      state: challengeState,
-                      onToggleMirrorYaw: vm.toggleMirrorHeadYaw,
-                      onToggleSwapEyes: vm.toggleSwapEyes,
-                    ),
-                  ),
 
                 // Stitch bottom status pill bar: Attempts + 2 dots on left, 44x44 timer ring on right.
                 Positioned(
@@ -572,65 +551,6 @@ class _AttemptDots extends StatelessWidget {
           ),
         );
       }),
-    );
-  }
-}
-
-class _DebugCalibrationOverlay extends StatelessWidget {
-  const _DebugCalibrationOverlay({
-    required this.state,
-    required this.onToggleMirrorYaw,
-    required this.onToggleSwapEyes,
-  });
-
-  final ChallengeState state;
-  final VoidCallback onToggleMirrorYaw;
-  final VoidCallback onToggleSwapEyes;
-
-  @override
-  Widget build(BuildContext context) {
-    final s = state.liveSnapshot;
-    String fmt(double? v) => v == null ? '--' : v.toStringAsFixed(2);
-
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.sm),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.78),
-        borderRadius: BorderRadius.circular(AppSpacing.radiusSm),
-        border: Border.all(color: AppColors.accent.withValues(alpha: 0.5)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'CALIBRATION · ${state.lightProfile.name.toUpperCase()} · lum ${s?.luminance.toStringAsFixed(0) ?? '--'}',
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: AppColors.accent,
-                ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'faces: ${s?.faceCount ?? 0} | yaw: ${fmt(s?.headEulerAngleY)}° | smile: ${fmt(s?.smilingProb)} | L: ${fmt(s?.leftEyeOpenProb)} | R: ${fmt(s?.rightEyeOpenProb)}',
-            style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: AppColors.textPrimary,
-                ),
-          ),
-          const SizedBox(height: 6),
-          Row(
-            children: [
-              ActionChip(
-                label: Text('mirrorYaw: ${state.config.mirrorHeadYaw}'),
-                onPressed: onToggleMirrorYaw,
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              ActionChip(
-                label: Text('swapEyes: ${state.config.swapEyes}'),
-                onPressed: onToggleSwapEyes,
-              ),
-            ],
-          ),
-        ],
-      ),
     );
   }
 }
