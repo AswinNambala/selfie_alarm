@@ -6,6 +6,7 @@ import '../../../core/utils/photo_cache_cleaner.dart';
 import '../../alarms/domain/next_occurrence_calculator.dart';
 import '../../alarms/presentation/alarm_providers.dart';
 import '../../challenge/domain/challenge_type.dart';
+import '../../settings/presentation/settings_providers.dart';
 import '../domain/ringing_timeout_policy.dart';
 import 'ringing_providers.dart';
 
@@ -97,14 +98,23 @@ class RingingViewModel extends Notifier<RingingState> {
     // Keep the exact same challenge if already initialized for the same alarm.
     final isSameAlarm =
         state.alarm != null && pending != null && state.alarm!.id == pending.id;
+    final settings = ref.read(settingsViewModelProvider).value;
+    final pool = enabledChallenges ??
+        settings?.enabledChallenges ??
+        ChallengeType.values.toSet();
+    final previousChallenge = _lastPickedChallenge ?? settings?.lastChallenge;
     final chosenChallenge = isSameAlarm
         ? state.challenge
         : picker.pick(
-            enabledChallenges:
-                enabledChallenges ?? ChallengeType.values.toSet(),
-            previous: _lastPickedChallenge,
+            enabledChallenges: pool,
+            previous: previousChallenge,
           );
     _lastPickedChallenge = chosenChallenge;
+    if (!isSameAlarm && settings != null) {
+      await ref
+          .read(settingsViewModelProvider.notifier)
+          .recordLastChallenge(chosenChallenge);
+    }
 
     state = RingingState(
       alarm: pending ??

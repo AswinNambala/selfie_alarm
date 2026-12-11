@@ -5,8 +5,10 @@ import 'package:material_ui/material_ui.dart';
 import '../../features/alarms/presentation/alarm_edit_screen.dart';
 import '../../features/alarms/presentation/alarm_list_screen.dart';
 import '../../features/challenge/presentation/challenge_screen.dart';
+import '../../features/onboarding/presentation/onboarding_screen.dart';
 import '../../features/ringing/presentation/ringing_screen.dart';
 import '../../features/ringing/presentation/success_screen.dart';
+import '../../features/settings/presentation/settings_screen.dart';
 import '../widgets/design_system_gallery_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
@@ -49,6 +51,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/settings',
+        builder: (context, state) => const SettingsScreen(),
+      ),
+      GoRoute(
+        path: '/onboarding',
+        builder: (context, state) => const OnboardingScreen(),
+      ),
+      GoRoute(
+        path: '/gallery',
         builder: (context, state) => const DesignSystemGalleryScreen(),
       ),
     ],
