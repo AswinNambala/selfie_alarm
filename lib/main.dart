@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import 'core/theme/app_theme.dart';
+import 'core/widgets/design_system_gallery_screen.dart';
+
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
   runApp(const ProviderScope(child: SelfieAlarmApp()));
@@ -14,12 +17,8 @@ class SelfieAlarmApp extends StatelessWidget {
     return MaterialApp(
       title: 'Selfie Alarm',
       debugShowCheckedModeBanner: false,
-      theme: ThemeData.dark(useMaterial3: true),
-      home: const Scaffold(
-        body: Center(
-          child: Text('Selfie Alarm'),
-        ),
-      ),
+      theme: AppTheme.dark(),
+      home: const DesignSystemGalleryScreen(),
     );
   }
 }
