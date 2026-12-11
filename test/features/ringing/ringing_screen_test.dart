@@ -72,7 +72,7 @@ void main() {
             .recordFailedAttempt('Eyes closed');
         await tester.pump(const Duration(milliseconds: 100));
 
-        expect(find.textContaining('Attempt 1 failed'), findsOneWidget);
+        expect(find.text('1 failed attempt'), findsOneWidget);
         expect(find.byType(HoldToConfirmButton), findsNothing);
 
         // After 2 failures: Emergency Off hold-to-confirm button appears.
@@ -81,9 +81,10 @@ void main() {
             .recordFailedAttempt('Timeout');
         await tester.pump(const Duration(milliseconds: 100));
 
-        expect(find.textContaining('Attempt 2 failed'), findsOneWidget);
+        expect(find.text('2 failed attempts'), findsOneWidget);
         expect(find.byType(HoldToConfirmButton), findsOneWidget);
-        expect(find.text('Emergency Off (hold 2s)'), findsOneWidget);
+        expect(find.text('Emergency Off'), findsOneWidget);
+        expect(find.text('Hold 2 seconds'), findsOneWidget);
       },
     );
   });

@@ -318,22 +318,17 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
                   ),
                 ),
 
-                // Live progress ring around the center face target area.
+                // Stitch oval face frame progress ring (224x288).
                 IgnorePointer(
                   child: Center(
-                    child: SizedBox(
-                      width: 248,
-                      height: 248,
-                      child: CircularProgressIndicator(
-                        value: progressValue.clamp(0.0, 1.0),
-                        strokeWidth: 7,
-                        backgroundColor:
-                            AppColors.textPrimary.withValues(alpha: 0.18),
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          challengeState.holdProgress > 0
-                              ? AppColors.accent
-                              : AppColors.textPrimary.withValues(alpha: 0.55),
-                        ),
+                    child: CustomPaint(
+                      size: const Size(224, 288),
+                      painter: _OvalProgressPainter(
+                        progress: progressValue.clamp(0.0, 1.0),
+                        activeColor: challengeState.holdProgress > 0
+                            ? AppColors.accent
+                            : AppColors.accent.withValues(alpha: 0.7),
+                        trackColor: AppColors.borderSubtle,
                       ),
                     ),
                   ),
@@ -410,48 +405,53 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
                     ),
                   ),
 
-                // Bottom attempt dots and fill-light indicator.
+                // Stitch bottom status pill bar: Attempts + 2 dots on left, 44x44 timer ring on right.
                 Positioned(
-                  left: AppSpacing.lg,
-                  right: AppSpacing.lg,
-                  bottom: AppSpacing.lg,
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      _AttemptDots(failedAttempts: ringingState.failedAttempts),
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.sm,
-                          vertical: AppSpacing.xxs + 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.background.withValues(alpha: 0.75),
-                          borderRadius:
-                              BorderRadius.circular(AppSpacing.radiusPill),
-                        ),
-                        child: Row(
+                  left: AppSpacing.md,
+                  right: AppSpacing.md,
+                  bottom: AppSpacing.md,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: AppSpacing.xs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface.withValues(alpha: 0.95),
+                      borderRadius:
+                          BorderRadius.circular(AppSpacing.radiusPill),
+                      border: Border.all(color: AppColors.borderSubtle),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Icon(
-                              fillLight
-                                  ? Icons.wb_sunny_rounded
-                                  : Icons.lock_outline_rounded,
-                              size: 14,
-                              color: fillLight
-                                  ? AppColors.accent
-                                  : AppColors.textSecondary,
-                            ),
-                            const SizedBox(width: 6),
                             Text(
-                              fillLight ? 'Fill light on' : 'On-device only',
+                              'Attempts',
                               style: textTheme.labelMedium?.copyWith(
-                                color: AppColors.textPrimary,
+                                color: AppColors.textSecondary,
                               ),
                             ),
+                            const SizedBox(width: AppSpacing.xs),
+                            _AttemptDots(
+                              failedAttempts: ringingState.failedAttempts,
+                            ),
+                            if (fillLight) ...[
+                              const SizedBox(width: AppSpacing.xs),
+                              const Icon(
+                                Icons.wb_sunny_rounded,
+                                size: 15,
+                                color: AppColors.accent,
+                              ),
+                            ],
                           ],
                         ),
-                      ),
-                    ],
+                        _CountdownBadge(
+                          seconds: challengeState.remainingSeconds,
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -471,25 +471,78 @@ class _CountdownBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final urgent = seconds <= 5;
-    return Container(
+    final color = urgent ? AppColors.error : AppColors.accent;
+    return SizedBox(
       width: 44,
       height: 44,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: urgent ? AppColors.errorSubtle : AppColors.surfaceElevated,
-        shape: BoxShape.circle,
-        border: Border.all(
-          color: urgent ? AppColors.error : AppColors.borderSubtle,
-        ),
-      ),
-      child: Text(
-        '${seconds}s',
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: urgent ? AppColors.error : AppColors.textPrimary,
-              fontWeight: FontWeight.w700,
-            ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          CircularProgressIndicator(
+            value: (seconds / 20.0).clamp(0.0, 1.0),
+            strokeWidth: 3,
+            backgroundColor: AppColors.borderSubtle,
+            valueColor: AlwaysStoppedAnimation<Color>(color),
+          ),
+          Text(
+            '${seconds}s',
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: urgent ? AppColors.error : AppColors.textPrimary,
+                  fontWeight: FontWeight.w700,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+          ),
+        ],
       ),
     );
+  }
+}
+
+class _OvalProgressPainter extends CustomPainter {
+  const _OvalProgressPainter({
+    required this.progress,
+    required this.activeColor,
+    required this.trackColor,
+  });
+
+  final double progress;
+  final Color activeColor;
+  final Color trackColor;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final rrect = RRect.fromRectAndRadius(
+      rect.deflate(3),
+      Radius.circular(size.width / 2),
+    );
+
+    final trackPaint = Paint()
+      ..color = trackColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 5;
+    canvas.drawRRect(rrect, trackPaint);
+
+    if (progress <= 0) return;
+
+    final path = Path()..addRRect(rrect);
+    final metrics = path.computeMetrics().toList();
+    if (metrics.isEmpty) return;
+    final metric = metrics.first;
+    final extract = metric.extractPath(0, metric.length * progress);
+
+    final activePaint = Paint()
+      ..color = activeColor
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 6
+      ..strokeCap = StrokeCap.round;
+    canvas.drawPath(extract, activePaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _OvalProgressPainter oldDelegate) {
+    return oldDelegate.progress != progress ||
+        oldDelegate.activeColor != activeColor;
   }
 }
 

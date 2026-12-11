@@ -24,7 +24,7 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Alarms'), findsOneWidget);
+    expect(find.text('Selfie Alarm'), findsOneWidget);
     expect(find.text('No alarms yet'), findsOneWidget);
   });
 }

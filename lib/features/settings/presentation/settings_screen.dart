@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
+import '../../../core/widgets/app_bottom_nav.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_switch.dart';
@@ -28,6 +29,7 @@ class SettingsScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Settings'),
       ),
+      bottomNavigationBar: const AppBottomNav(currentIndex: 1),
       body: asyncSettings.when(
         loading: () => const Center(
           child: CircularProgressIndicator(color: AppColors.accent),

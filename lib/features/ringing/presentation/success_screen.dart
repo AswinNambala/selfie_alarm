@@ -7,7 +7,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_button.dart';
 
-/// Brief confirmation screen displayed after an alarm is successfully dismissed.
+/// Stitch-styled Success confirmation screen ("You're up!" + "Photo deleted").
 class RingSuccessScreen extends StatefulWidget {
   const RingSuccessScreen({
     super.key,
@@ -40,49 +40,106 @@ class _RingSuccessScreenState extends State<RingSuccessScreen> {
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
-    final accent = widget.isEmergency ? AppColors.error : AppColors.success;
-    final bg =
-        widget.isEmergency ? AppColors.errorSubtle : AppColors.successSubtle;
+    final accent = widget.isEmergency ? AppColors.error : AppColors.accent;
 
     return Scaffold(
+      backgroundColor: AppColors.background,
       body: SafeArea(
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.xxl),
+          padding: const EdgeInsets.all(AppSpacing.xl),
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
             children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    widget.isEmergency ? 'Stopped' : 'Challenge',
+                    style: textTheme.headlineLarge?.copyWith(
+                      fontSize: 32,
+                      color: accent,
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.md,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: accent,
+                      borderRadius:
+                          BorderRadius.circular(AppSpacing.radiusPill),
+                    ),
+                    child: Text(
+                      widget.isEmergency ? 'Emergency Off' : 'Verified',
+                      style: textTheme.labelMedium?.copyWith(
+                        color: AppColors.onAccent,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
               const Spacer(),
+              // Stitch oval verified frame with glowing check circle
               Container(
-                width: 96,
-                height: 96,
+                width: 224,
+                height: 288,
                 decoration: BoxDecoration(
-                  color: bg,
-                  shape: BoxShape.circle,
-                  border: Border.all(color: accent, width: 2),
+                  borderRadius: BorderRadius.circular(112),
+                  border: Border.all(color: accent, width: 5),
                 ),
-                child: Icon(
-                  widget.isEmergency
-                      ? Icons.warning_amber_rounded
-                      : Icons.check_rounded,
-                  size: 48,
-                  color: accent,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Container(
+                      width: 80,
+                      height: 80,
+                      decoration: BoxDecoration(
+                        color: accent,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: accent.withValues(alpha: 0.45),
+                            blurRadius: 32,
+                          ),
+                        ],
+                      ),
+                      child: Icon(
+                        widget.isEmergency
+                            ? Icons.warning_amber_rounded
+                            : Icons.check_rounded,
+                        size: 44,
+                        color: AppColors.onAccent,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.lg),
+                    Text(
+                      widget.isEmergency ? 'Alarm stopped' : "You're up!",
+                      style: textTheme.headlineSmall?.copyWith(fontSize: 22),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      'Photo deleted',
+                      style: textTheme.labelMedium?.copyWith(
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(height: AppSpacing.xl),
-              Text(
-                widget.isEmergency ? 'Emergency Off used' : 'Good morning!',
-                style: textTheme.headlineLarge,
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                widget.isEmergency
-                    ? 'Alarm stopped and logged. Photo cache cleared.'
-                    : 'Alarm turned off and your selfie was deleted immediately.',
-                style: textTheme.bodyMedium,
-                textAlign: TextAlign.center,
               ),
               const Spacer(),
+              if (!widget.isEmergency) ...[
+                const Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: AppSpacing.xs,
+                  alignment: WrapAlignment.center,
+                  children: [
+                    _VerifiedPill(label: 'Eyes open'),
+                    _VerifiedPill(label: 'Pose verified'),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.lg),
+              ],
               AppButton(
                 label: 'Done',
                 onPressed: () => context.go('/'),
@@ -90,6 +147,44 @@ class _RingSuccessScreenState extends State<RingSuccessScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _VerifiedPill extends StatelessWidget {
+  const _VerifiedPill({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(
+        horizontal: AppSpacing.md,
+        vertical: AppSpacing.xs,
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
+        border: Border.all(color: AppColors.accent),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(
+            Icons.check_circle_rounded,
+            size: 16,
+            color: AppColors.accent,
+          ),
+          const SizedBox(width: 6),
+          Text(
+            label,
+            style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: AppColors.textPrimary,
+                ),
+          ),
+        ],
       ),
     );
   }

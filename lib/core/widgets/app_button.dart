@@ -75,9 +75,21 @@ class AppButton extends StatelessWidget {
             ],
           );
 
-    final button = SizedBox(
+    final button = Container(
       height: AppSpacing.primaryCtaHeight,
       width: isExpanded ? double.infinity : null,
+      decoration: variant == AppButtonVariant.primary && onPressed != null
+          ? BoxDecoration(
+              borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.accent.withValues(alpha: 0.28),
+                  blurRadius: 20,
+                  offset: const Offset(0, 6),
+                ),
+              ],
+            )
+          : null,
       child: ElevatedButton(
         onPressed: isLoading ? null : onPressed,
         style: ElevatedButton.styleFrom(
@@ -88,7 +100,7 @@ class AppButton extends StatelessWidget {
           elevation: 0,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+            borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
             side: side,
           ),
         ),

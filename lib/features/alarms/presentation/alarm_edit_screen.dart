@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,13 +6,11 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_button.dart';
-import '../../../core/widgets/app_card.dart';
 import '../../../core/widgets/app_day_chip.dart';
 import '../../../core/widgets/app_switch.dart';
-import '../../../core/widgets/section_header.dart';
 import 'alarm_providers.dart';
 
-/// Create or edit an alarm with time picker, label, repeat days, sound, vibration, and gradual volume.
+/// Add/Edit Alarm styled after the Stitch Dark Bottom Sheet with 3-column time wheel & quick presets.
 class AlarmEditScreen extends ConsumerStatefulWidget {
   const AlarmEditScreen({super.key, this.alarmId});
 
@@ -23,6 +22,9 @@ class AlarmEditScreen extends ConsumerStatefulWidget {
 
 class _AlarmEditScreenState extends ConsumerState<AlarmEditScreen> {
   final _labelController = TextEditingController();
+  FixedExtentScrollController? _hourController;
+  FixedExtentScrollController? _minuteController;
+  FixedExtentScrollController? _periodController;
   bool _initialized = false;
 
   static const _dayLabels = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
@@ -37,7 +39,7 @@ class _AlarmEditScreenState extends ConsumerState<AlarmEditScreen> {
   ];
 
   static const _soundOptions = <(String?, String)>[
-    (null, 'System default alarm'),
+    (null, 'Warm Dawn (Default)'),
     ('gentle_chime', 'Gentle morning chime'),
     ('bright_pulse', 'Bright studio pulse'),
   ];
@@ -53,40 +55,75 @@ class _AlarmEditScreenState extends ConsumerState<AlarmEditScreen> {
         vm.initForCreate();
       }
       if (!mounted) return;
-      _labelController.text = ref.read(alarmEditViewModelProvider).label;
+      final s = ref.read(alarmEditViewModelProvider);
+      _labelController.text = s.label;
+      _syncWheelControllers(s.hour, s.minute);
       setState(() => _initialized = true);
     });
+  }
+
+  void _syncWheelControllers(int hour24, int minute) {
+    final isPm = hour24 >= 12;
+    final hour12 = hour24 % 12 == 0 ? 12 : hour24 % 12;
+    final hourIdx = hour12 - 1;
+    final periodIdx = isPm ? 1 : 0;
+
+    if (_hourController == null) {
+      _hourController = FixedExtentScrollController(initialItem: hourIdx);
+      _minuteController = FixedExtentScrollController(initialItem: minute);
+      _periodController = FixedExtentScrollController(initialItem: periodIdx);
+    } else {
+      if (_hourController!.hasClients) _hourController!.jumpToItem(hourIdx);
+      if (_minuteController!.hasClients) _minuteController!.jumpToItem(minute);
+      if (_periodController!.hasClients) {
+        _periodController!.jumpToItem(periodIdx);
+      }
+    }
   }
 
   @override
   void dispose() {
     _labelController.dispose();
+    _hourController?.dispose();
+    _minuteController?.dispose();
+    _periodController?.dispose();
     super.dispose();
   }
 
-  Future<void> _pickTime() async {
-    final state = ref.read(alarmEditViewModelProvider);
-    final picked = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay(hour: state.hour, minute: state.minute),
-      builder: (context, child) {
-        return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: Theme.of(context).colorScheme.copyWith(
-                  primary: AppColors.accent,
-                  onPrimary: AppColors.onAccent,
-                  surface: AppColors.surface,
-                  onSurface: AppColors.textPrimary,
-                ),
-          ),
-          child: child ?? const SizedBox.shrink(),
-        );
-      },
-    );
-    if (picked != null) {
-      ref
-          .read(alarmEditViewModelProvider.notifier)
-          .setTime(hour: picked.hour, minute: picked.minute);
+  void _updateFromWheel({int? hour12, int? minute, bool? isPm}) {
+    final s = ref.read(alarmEditViewModelProvider);
+    final currentIsPm = s.hour >= 12;
+    final currentHour12 = s.hour % 12 == 0 ? 12 : s.hour % 12;
+
+    final h12 = hour12 ?? currentHour12;
+    final m = minute ?? s.minute;
+    final pm = isPm ?? currentIsPm;
+
+    final h24 = pm ? (h12 == 12 ? 12 : h12 + 12) : (h12 == 12 ? 0 : h12);
+    ref
+        .read(alarmEditViewModelProvider.notifier)
+        .setTime(hour: h24, minute: m);
+  }
+
+  void _applyOffsetMinutes(int deltaMinutes) {
+    final target = DateTime.now().add(Duration(minutes: deltaMinutes));
+    ref
+        .read(alarmEditViewModelProvider.notifier)
+        .setTime(hour: target.hour, minute: target.minute);
+    _syncWheelControllers(target.hour, target.minute);
+  }
+
+  void _toggleWeekdaysPreset() {
+    const weekdays = {1, 2, 3, 4, 5};
+    final s = ref.read(alarmEditViewModelProvider);
+    final vm = ref.read(alarmEditViewModelProvider.notifier);
+    final allSelected = setEquals(s.repeatDays, weekdays);
+    for (var day = 1; day <= 7; day++) {
+      final shouldBeSelected = !allSelected && weekdays.contains(day);
+      final currentlySelected = s.repeatDays.contains(day);
+      if (shouldBeSelected != currentlySelected) {
+        vm.toggleRepeatDay(day);
+      }
     }
   }
 
@@ -111,163 +148,543 @@ class _AlarmEditScreenState extends ConsumerState<AlarmEditScreen> {
     final vm = ref.read(alarmEditViewModelProvider.notifier);
     final textTheme = Theme.of(context).textTheme;
 
-    final formattedTime =
-        '${state.hour.toString().padLeft(2, '0')}:${state.minute.toString().padLeft(2, '0')}';
+    const weekdays = {1, 2, 3, 4, 5};
+    final weekdaysSelected = setEquals(state.repeatDays, weekdays);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(state.isEditing ? 'Edit alarm' : 'New alarm'),
-        actions: [
-          if (state.isEditing)
-            IconButton(
-              tooltip: 'Delete alarm',
-              icon: const Icon(Icons.delete_outline_rounded,
-                  color: AppColors.error),
-              onPressed: state.isSaving ? null : _delete,
-            ),
-        ],
-      ),
-      body: (!_initialized || state.isLoading)
-          ? const Center(
-              child: CircularProgressIndicator(color: AppColors.accent),
-            )
-          : ListView(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg,
-                AppSpacing.sm,
-                AppSpacing.lg,
-                AppSpacing.xxl,
-              ),
-              children: [
-                AppCard(
-                  highlighted: true,
-                  onTap: _pickTime,
-                  padding: const EdgeInsets.symmetric(
-                    vertical: AppSpacing.xl,
-                    horizontal: AppSpacing.lg,
+      backgroundColor: AppColors.surfaceDim,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            const SizedBox(height: AppSpacing.xs),
+            Expanded(
+              child: Container(
+                width: double.infinity,
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(32),
                   ),
-                  child: Column(
-                    children: [
-                      Text(
-                        'TAP TO SET TIME',
-                        style: textTheme.labelMedium?.copyWith(
-                          color: AppColors.accent,
-                          letterSpacing: 1.2,
-                        ),
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        formattedTime,
-                        style: textTheme.displayLarge,
-                      ),
-                    ],
+                  border: const Border(
+                    top: BorderSide(color: AppColors.borderSubtle),
                   ),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withValues(alpha: 0.6),
+                      blurRadius: 40,
+                      offset: const Offset(0, -12),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: AppSpacing.xl),
-                const SectionHeader(title: 'Repeat'),
-                const SizedBox(height: AppSpacing.sm),
-                AppCard(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.xs,
-                    vertical: AppSpacing.md,
-                  ),
-                  child: Row(
-                    children: List.generate(7, (index) {
-                      final day = index + 1;
-                      return Expanded(
-                        child: Center(
-                          child: AppDayChip(
-                            label: _dayLabels[index],
-                            semanticLabel: _dayNames[index],
-                            selected: state.repeatDays.contains(day),
-                            onTap: () => vm.toggleRepeatDay(day),
+                child: (!_initialized || state.isLoading)
+                    ? const Center(
+                        child: CircularProgressIndicator(
+                          color: AppColors.accent,
+                        ),
+                      )
+                    : Column(
+                        children: [
+                          const SizedBox(height: AppSpacing.sm),
+                          // Drag handle
+                          Container(
+                            width: 40,
+                            height: 4,
+                            decoration: BoxDecoration(
+                              color: AppColors.outline,
+                              borderRadius:
+                                  BorderRadius.circular(AppSpacing.radiusPill),
+                            ),
+                          ),
+                          // Sheet header
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              AppSpacing.lg,
+                              AppSpacing.sm,
+                              AppSpacing.lg,
+                              AppSpacing.xs,
+                            ),
+                            child: Row(
+                              children: [
+                                _CircleHeaderButton(
+                                  icon: Icons.close_rounded,
+                                  color: AppColors.textPrimary,
+                                  tooltip: 'Close',
+                                  onPressed: () => context.pop(),
+                                ),
+                                Expanded(
+                                  child: Text(
+                                    state.isEditing
+                                        ? 'Edit Alarm'
+                                        : 'New Alarm',
+                                    textAlign: TextAlign.center,
+                                    style: textTheme.titleMedium?.copyWith(
+                                      fontSize: 18,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                if (state.isEditing)
+                                  _CircleHeaderButton(
+                                    icon: Icons.delete_outline_rounded,
+                                    color: AppColors.error,
+                                    tooltip: 'Delete alarm',
+                                    onPressed: state.isSaving ? null : _delete,
+                                  )
+                                else
+                                  const SizedBox(width: 48, height: 48),
+                              ],
+                            ),
+                          ),
+                          Expanded(
+                            child: ListView(
+                              padding: const EdgeInsets.fromLTRB(
+                                AppSpacing.lg,
+                                AppSpacing.sm,
+                                AppSpacing.lg,
+                                AppSpacing.xl,
+                              ),
+                              children: [
+                                // Stitch 3-column time wheel picker
+                                _StitchTimeWheel(
+                                  hour24: state.hour,
+                                  minute: state.minute,
+                                  hourController: _hourController!,
+                                  minuteController: _minuteController!,
+                                  periodController: _periodController!,
+                                  onHour12Changed: (h12) =>
+                                      _updateFromWheel(hour12: h12),
+                                  onMinuteChanged: (m) =>
+                                      _updateFromWheel(minute: m),
+                                  onPeriodChanged: (pm) =>
+                                      _updateFromWheel(isPm: pm),
+                                ),
+                                const SizedBox(height: AppSpacing.md),
+                                // Quick presets row
+                                Row(
+                                  children: [
+                                    Expanded(
+                                      child: _PresetChip(
+                                        label: '+15m',
+                                        selected: false,
+                                        onTap: () => _applyOffsetMinutes(15),
+                                      ),
+                                    ),
+                                    const SizedBox(width: AppSpacing.xs),
+                                    Expanded(
+                                      child: _PresetChip(
+                                        label: '+30m',
+                                        selected: false,
+                                        onTap: () => _applyOffsetMinutes(30),
+                                      ),
+                                    ),
+                                    const SizedBox(width: AppSpacing.xs),
+                                    Expanded(
+                                      child: _PresetChip(
+                                        label: 'Weekdays',
+                                        selected: weekdaysSelected,
+                                        onTap: _toggleWeekdaysPreset,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: AppSpacing.md),
+                                // Grouped Stitch settings card
+                                Container(
+                                  decoration: BoxDecoration(
+                                    color: AppColors.surfaceElevated,
+                                    borderRadius: BorderRadius.circular(
+                                      AppSpacing.radiusMd,
+                                    ),
+                                    border: Border.all(
+                                      color: AppColors.borderSubtle,
+                                    ),
+                                  ),
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          AppSpacing.md,
+                                          AppSpacing.md,
+                                          AppSpacing.md,
+                                          AppSpacing.xs,
+                                        ),
+                                        child: Text(
+                                          'Repeat',
+                                          style: textTheme.titleMedium,
+                                        ),
+                                      ),
+                                      Padding(
+                                        padding: const EdgeInsets.fromLTRB(
+                                          AppSpacing.xs,
+                                          0,
+                                          AppSpacing.xs,
+                                          AppSpacing.sm,
+                                        ),
+                                        child: Row(
+                                          children: List.generate(7, (index) {
+                                            final day = index + 1;
+                                            return Expanded(
+                                              child: Center(
+                                                child: AppDayChip(
+                                                  label: _dayLabels[index],
+                                                  semanticLabel:
+                                                      _dayNames[index],
+                                                  selected: state.repeatDays
+                                                      .contains(day),
+                                                  onTap: () =>
+                                                      vm.toggleRepeatDay(day),
+                                                ),
+                                              ),
+                                            );
+                                          }),
+                                        ),
+                                      ),
+                                      const Divider(),
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: AppSpacing.md,
+                                          vertical: AppSpacing.xs,
+                                        ),
+                                        child: TextField(
+                                          controller: _labelController,
+                                          onChanged: vm.setLabel,
+                                          textInputAction: TextInputAction.done,
+                                          decoration: const InputDecoration(
+                                            labelText: 'Label',
+                                            hintText: 'Morning Workout',
+                                            filled: false,
+                                            border: InputBorder.none,
+                                            enabledBorder: InputBorder.none,
+                                            focusedBorder: InputBorder.none,
+                                            contentPadding: EdgeInsets.zero,
+                                          ),
+                                        ),
+                                      ),
+                                      const Divider(),
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: AppSpacing.md,
+                                          vertical: AppSpacing.xs,
+                                        ),
+                                        child:
+                                            DropdownButtonFormField<String?>(
+                                          initialValue: state.soundUri,
+                                          isExpanded: true,
+                                          decoration: const InputDecoration(
+                                            labelText: 'Ringtone',
+                                            border: InputBorder.none,
+                                            enabledBorder: InputBorder.none,
+                                            focusedBorder: InputBorder.none,
+                                            filled: false,
+                                            contentPadding: EdgeInsets.zero,
+                                          ),
+                                          dropdownColor:
+                                              AppColors.surfaceElevated,
+                                          items: _soundOptions
+                                              .map(
+                                                (opt) =>
+                                                    DropdownMenuItem<String?>(
+                                                  value: opt.$1,
+                                                  child: Text(
+                                                    opt.$2,
+                                                    overflow:
+                                                        TextOverflow.ellipsis,
+                                                  ),
+                                                ),
+                                              )
+                                              .toList(),
+                                          onChanged: vm.setSoundUri,
+                                        ),
+                                      ),
+                                      const Divider(),
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: AppSpacing.md,
+                                          vertical: AppSpacing.xxs,
+                                        ),
+                                        child: _SettingToggleRow(
+                                          title: 'Vibration',
+                                          value: state.vibrate,
+                                          onChanged: vm.setVibrate,
+                                        ),
+                                      ),
+                                      const Divider(),
+                                      Padding(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: AppSpacing.md,
+                                          vertical: AppSpacing.xxs,
+                                        ),
+                                        child: _SettingToggleRow(
+                                          title: 'Gradual volume',
+                                          value: state.gradualVolume,
+                                          onChanged: vm.setGradualVolume,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                                if (state.errorMessage != null) ...[
+                                  const SizedBox(height: AppSpacing.md),
+                                  Text(
+                                    state.errorMessage!,
+                                    style: textTheme.bodyMedium?.copyWith(
+                                      color: AppColors.error,
+                                    ),
+                                  ),
+                                ],
+                                const SizedBox(height: AppSpacing.lg),
+                                AppButton(
+                                  label: 'Save Alarm',
+                                  isLoading: state.isSaving,
+                                  onPressed: _save,
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CircleHeaderButton extends StatelessWidget {
+  const _CircleHeaderButton({
+    required this.icon,
+    required this.color,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final IconData icon;
+  final Color color;
+  final String tooltip;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 48,
+      height: 48,
+      decoration: const BoxDecoration(
+        color: AppColors.surfaceElevated,
+        shape: BoxShape.circle,
+      ),
+      child: IconButton(
+        tooltip: tooltip,
+        icon: Icon(icon, color: color, size: 22),
+        onPressed: onPressed,
+      ),
+    );
+  }
+}
+
+class _StitchTimeWheel extends StatelessWidget {
+  const _StitchTimeWheel({
+    required this.hour24,
+    required this.minute,
+    required this.hourController,
+    required this.minuteController,
+    required this.periodController,
+    required this.onHour12Changed,
+    required this.onMinuteChanged,
+    required this.onPeriodChanged,
+  });
+
+  final int hour24;
+  final int minute;
+  final FixedExtentScrollController hourController;
+  final FixedExtentScrollController minuteController;
+  final FixedExtentScrollController periodController;
+  final ValueChanged<int> onHour12Changed;
+  final ValueChanged<int> onMinuteChanged;
+  final ValueChanged<bool> onPeriodChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final isPm = hour24 >= 12;
+    final hour12 = hour24 % 12 == 0 ? 12 : hour24 % 12;
+
+    return Container(
+      height: 168,
+      decoration: BoxDecoration(
+        color: AppColors.surfaceContainerLow,
+        borderRadius: BorderRadius.circular(AppSpacing.radiusLg),
+        border: Border.all(color: AppColors.borderSubtle),
+      ),
+      child: Stack(
+        alignment: Alignment.center,
+        children: [
+          // Center active selection band
+          Container(
+            height: 48,
+            margin: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+            decoration: BoxDecoration(
+              color: AppColors.surfaceElevated,
+              borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
+              border: Border.all(
+                color: AppColors.accent.withValues(alpha: 0.35),
+              ),
+            ),
+          ),
+          Row(
+            children: [
+              // Hours (01..12)
+              Expanded(
+                child: ListWheelScrollView.useDelegate(
+                  controller: hourController,
+                  itemExtent: 48,
+                  physics: const FixedExtentScrollPhysics(),
+                  perspective: 0.002,
+                  onSelectedItemChanged: (idx) => onHour12Changed(idx + 1),
+                  childDelegate: ListWheelChildBuilderDelegate(
+                    childCount: 12,
+                    builder: (context, idx) {
+                      final value = idx + 1;
+                      final selected = value == hour12;
+                      return Center(
+                        child: Text(
+                          value.toString().padLeft(2, '0'),
+                          style: TextStyle(
+                            fontSize: selected ? 32 : 22,
+                            fontWeight:
+                                selected ? FontWeight.w700 : FontWeight.w500,
+                            color: selected
+                                ? AppColors.accent
+                                : AppColors.textSecondary,
+                            fontFeatures: const [FontFeature.tabularFigures()],
                           ),
                         ),
                       );
-                    }),
+                    },
                   ),
                 ),
-                const SizedBox(height: AppSpacing.xl),
-                const SectionHeader(title: 'Label'),
-                const SizedBox(height: AppSpacing.sm),
-                TextField(
-                  controller: _labelController,
-                  onChanged: vm.setLabel,
-                  textInputAction: TextInputAction.done,
-                  decoration: const InputDecoration(
-                    hintText: 'e.g. Morning workout, Standup',
-                  ),
+              ),
+              const Text(
+                ':',
+                style: TextStyle(
+                  fontSize: 28,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.accent,
                 ),
-                const SizedBox(height: AppSpacing.xl),
-                const SectionHeader(title: 'Sound & behavior'),
-                const SizedBox(height: AppSpacing.sm),
-                AppCard(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg,
-                    vertical: AppSpacing.sm,
-                  ),
-                  child: Column(
-                    children: [
-                      DropdownButtonFormField<String?>(
-                        initialValue: state.soundUri,
-                        isExpanded: true,
-                        decoration: const InputDecoration(
-                          labelText: 'Alarm sound',
-                          border: InputBorder.none,
-                          enabledBorder: InputBorder.none,
-                          focusedBorder: InputBorder.none,
-                          filled: false,
-                          contentPadding: EdgeInsets.zero,
+              ),
+              // Minutes (00..59)
+              Expanded(
+                child: ListWheelScrollView.useDelegate(
+                  controller: minuteController,
+                  itemExtent: 48,
+                  physics: const FixedExtentScrollPhysics(),
+                  perspective: 0.002,
+                  onSelectedItemChanged: onMinuteChanged,
+                  childDelegate: ListWheelChildBuilderDelegate(
+                    childCount: 60,
+                    builder: (context, idx) {
+                      final selected = idx == minute;
+                      return Center(
+                        child: Text(
+                          idx.toString().padLeft(2, '0'),
+                          style: TextStyle(
+                            fontSize: selected ? 32 : 22,
+                            fontWeight:
+                                selected ? FontWeight.w700 : FontWeight.w500,
+                            color: selected
+                                ? AppColors.accent
+                                : AppColors.textSecondary,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
                         ),
-                        dropdownColor: AppColors.surfaceElevated,
-                        items: _soundOptions
-                            .map(
-                              (opt) => DropdownMenuItem<String?>(
-                                value: opt.$1,
-                                child: Text(
-                                  opt.$2,
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                            )
-                            .toList(),
-                        onChanged: vm.setSoundUri,
-                      ),
-                      const Divider(),
-                      _SettingToggleRow(
-                        title: 'Vibration',
-                        subtitle: 'Vibrate continuously while ringing',
-                        value: state.vibrate,
-                        onChanged: vm.setVibrate,
-                      ),
-                      const Divider(),
-                      _SettingToggleRow(
-                        title: 'Gradual volume',
-                        subtitle: 'Ramp alarm volume gently over 30 seconds',
-                        value: state.gradualVolume,
-                        onChanged: vm.setGradualVolume,
-                      ),
-                    ],
+                      );
+                    },
                   ),
                 ),
-                if (state.errorMessage != null) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  Text(
-                    state.errorMessage!,
-                    style: textTheme.bodyMedium?.copyWith(
-                      color: AppColors.error,
-                    ),
+              ),
+              // AM / PM
+              Expanded(
+                child: ListWheelScrollView.useDelegate(
+                  controller: periodController,
+                  itemExtent: 48,
+                  physics: const FixedExtentScrollPhysics(),
+                  perspective: 0.002,
+                  onSelectedItemChanged: (idx) => onPeriodChanged(idx == 1),
+                  childDelegate: ListWheelChildBuilderDelegate(
+                    childCount: 2,
+                    builder: (context, idx) {
+                      final label = idx == 0 ? 'AM' : 'PM';
+                      final selected = (idx == 1) == isPm;
+                      return Center(
+                        child: Text(
+                          label,
+                          style: TextStyle(
+                            fontSize: selected ? 18 : 16,
+                            fontWeight:
+                                selected ? FontWeight.w600 : FontWeight.w500,
+                            color: selected
+                                ? AppColors.textPrimary
+                                : AppColors.textSecondary,
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                ],
-                const SizedBox(height: AppSpacing.xl),
-                AppButton(
-                  label: state.isEditing ? 'Save changes' : 'Save alarm',
-                  icon: Icons.check_rounded,
-                  isLoading: state.isSaving,
-                  onPressed: _save,
                 ),
-              ],
-            ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PresetChip extends StatelessWidget {
+  const _PresetChip({
+    required this.label,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
+      child: AnimatedContainer(
+        duration: AppSpacing.fastDuration,
+        height: AppSpacing.minTouchTarget,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: selected
+              ? AppColors.primaryContainer
+              : AppColors.surfaceElevated,
+          borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
+          border: Border.all(
+            color: selected
+                ? AppColors.accent.withValues(alpha: 0.4)
+                : AppColors.borderSubtle,
+          ),
+        ),
+        child: Text(
+          label,
+          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                fontSize: 13,
+                fontWeight: FontWeight.w500,
+                color: selected
+                    ? AppColors.onPrimaryContainer
+                    : AppColors.textPrimary,
+              ),
+        ),
+      ),
     );
   }
 }
@@ -275,39 +692,30 @@ class _AlarmEditScreenState extends ConsumerState<AlarmEditScreen> {
 class _SettingToggleRow extends StatelessWidget {
   const _SettingToggleRow({
     required this.title,
-    required this.subtitle,
     required this.value,
     required this.onChanged,
   });
 
   final String title;
-  final String subtitle;
   final bool value;
   final ValueChanged<bool> onChanged;
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-      child: Row(
-        children: [
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: Theme.of(context).textTheme.titleMedium),
-                const SizedBox(height: 2),
-                Text(subtitle, style: Theme.of(context).textTheme.bodyMedium),
-              ],
-            ),
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            title,
+            style: Theme.of(context).textTheme.titleMedium,
           ),
-          AppSwitch(
-            value: value,
-            semanticLabel: title,
-            onChanged: onChanged,
-          ),
-        ],
-      ),
+        ),
+        AppSwitch(
+          value: value,
+          semanticLabel: title,
+          onChanged: onChanged,
+        ),
+      ],
     );
   }
 }

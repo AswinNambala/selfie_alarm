@@ -4,17 +4,19 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 
-/// Emergency Off button requiring a continuous 2-second press to confirm.
+/// Stitch-styled Emergency Off pill button with a 24x24 circular hold-progress ring.
 class HoldToConfirmButton extends StatefulWidget {
   const HoldToConfirmButton({
     super.key,
     required this.label,
     required this.onConfirmed,
+    this.caption = 'Hold 2 seconds',
     this.holdDuration = const Duration(seconds: 2),
   });
 
   final String label;
   final VoidCallback onConfirmed;
+  final String caption;
   final Duration holdDuration;
 
   @override
@@ -62,60 +64,84 @@ class _HoldToConfirmButtonState extends State<HoldToConfirmButton>
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTapDown: (_) => _startHold(),
-      onTapUp: (_) => _cancelHold(),
-      onTapCancel: _cancelHold,
-      child: AnimatedBuilder(
-        animation: _controller,
-        builder: (context, child) {
-          return Container(
-            height: AppSpacing.primaryCtaHeight,
-            width: double.infinity,
-            clipBehavior: Clip.antiAlias,
-            decoration: BoxDecoration(
-              color: AppColors.errorSubtle,
-              borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-              border: Border.all(
-                color: AppColors.error.withValues(alpha: 0.6),
-              ),
-            ),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: FractionallySizedBox(
-                    widthFactor: _controller.value,
-                    heightFactor: 1,
-                    child: Container(
-                      color: AppColors.error.withValues(alpha: 0.35),
-                    ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        GestureDetector(
+          onTapDown: (_) => _startHold(),
+          onTapUp: (_) => _cancelHold(),
+          onTapCancel: _cancelHold,
+          child: AnimatedBuilder(
+            animation: _controller,
+            builder: (context, _) {
+              return Container(
+                height: AppSpacing.primaryCtaHeight,
+                width: double.infinity,
+                clipBehavior: Clip.antiAlias,
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
+                  border: Border.all(
+                    color: AppColors.error,
+                    width: 2,
                   ),
                 ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+                child: Stack(
+                  alignment: Alignment.center,
                   children: [
-                    const Icon(
-                      Icons.warning_amber_rounded,
-                      color: AppColors.error,
-                      size: 20,
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: FractionallySizedBox(
+                        widthFactor: _controller.value,
+                        heightFactor: 1,
+                        child: Container(
+                          color: AppColors.error.withValues(alpha: 0.22),
+                        ),
+                      ),
                     ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Text(
-                      widget.label,
-                      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                            color: AppColors.error,
-                            fontWeight: FontWeight.w700,
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        SizedBox(
+                          width: 24,
+                          height: 24,
+                          child: CircularProgressIndicator(
+                            value: _controller.value > 0
+                                ? _controller.value
+                                : 0.35,
+                            strokeWidth: 2.5,
+                            backgroundColor:
+                                AppColors.error.withValues(alpha: 0.25),
+                            valueColor: const AlwaysStoppedAnimation<Color>(
+                              AppColors.error,
+                            ),
                           ),
+                        ),
+                        const SizedBox(width: AppSpacing.sm),
+                        Text(
+                          widget.label,
+                          style:
+                              Theme.of(context).textTheme.labelLarge?.copyWith(
+                                    color: AppColors.error,
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
-            ),
-          );
-        },
-      ),
+              );
+            },
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          widget.caption,
+          style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: AppColors.textSecondary,
+              ),
+        ),
+      ],
     );
   }
 }

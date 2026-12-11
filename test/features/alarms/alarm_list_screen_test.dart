@@ -32,7 +32,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('No alarms yet'), findsOneWidget);
-      expect(find.text('Create first alarm'), findsOneWidget);
+      expect(find.text('Add your first alarm'), findsOneWidget);
     });
 
     testWidgets('renders alarm cards and toggles enabled switch', (tester) async {
@@ -62,8 +62,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('06:30'), findsOneWidget);
-      expect(find.text('Morning Run · Weekdays'), findsOneWidget);
+      expect(find.text('06:30 AM'), findsOneWidget);
+      expect(find.text('Morning Run'), findsOneWidget);
 
       await tester.tap(find.byType(Switch));
       await tester.pumpAndSettle();
@@ -123,7 +123,7 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      expect(find.text('07:15'), findsOneWidget);
+      expect(find.text('07:15 AM'), findsOneWidget);
 
       await tester.drag(find.byType(Dismissible), const Offset(-500, 0));
       await tester.pumpAndSettle();

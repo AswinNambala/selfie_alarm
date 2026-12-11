@@ -2,20 +2,20 @@ import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/utils/photo_cache_cleaner.dart';
 import '../../../core/widgets/app_button.dart';
-import '../../../core/widgets/app_card.dart';
 import '../../challenge/domain/challenge_type.dart';
 import '../../challenge/presentation/challenge_animation.dart';
 import 'hold_to_confirm_button.dart';
 import 'ringing_providers.dart';
 import 'ringing_view_model.dart';
 
-/// Lock-screen full-screen alarm UI. No snooze button.
+/// Lock-screen Active Ringing & Emergency Off UI matching the Stitch design system.
 class RingingScreen extends ConsumerStatefulWidget {
   const RingingScreen({
     super.key,
@@ -30,15 +30,22 @@ class RingingScreen extends ConsumerStatefulWidget {
   ConsumerState<RingingScreen> createState() => _RingingScreenState();
 }
 
-class _RingingScreenState extends ConsumerState<RingingScreen> {
+class _RingingScreenState extends ConsumerState<RingingScreen>
+    with SingleTickerProviderStateMixin {
   Timer? _clockTimer;
   DateTime _now = DateTime.now();
   late final PhotoCacheStore _photoCacheStore;
+  late final AnimationController _pulseController;
 
   @override
   void initState() {
     super.initState();
     _photoCacheStore = ref.read(photoCacheStoreProvider);
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 2000),
+    )..repeat(reverse: true);
+
     _clockTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       if (mounted) setState(() => _now = DateTime.now());
     });
@@ -52,6 +59,7 @@ class _RingingScreenState extends ConsumerState<RingingScreen> {
   @override
   void dispose() {
     _clockTimer?.cancel();
+    _pulseController.dispose();
     // Privacy rule: always clean selfie cache folder on ringing-screen dispose.
     unawaited(_photoCacheStore.clearAll());
     super.dispose();
@@ -80,143 +88,239 @@ class _RingingScreenState extends ConsumerState<RingingScreen> {
     final timeString = state.alarm?.formattedTime ??
         '${_now.hour.toString().padLeft(2, '0')}:${_now.minute.toString().padLeft(2, '0')}';
     final label = state.alarm?.label ?? '';
+    final dateText = DateFormat('EEE, MMM d').format(_now);
+    final hasFailures = state.failedAttempts > 0;
 
     return PopScope(
       canPop: false,
       child: Scaffold(
         backgroundColor: AppColors.background,
         body: SafeArea(
-          child: CustomScrollView(
-            slivers: [
-              SliverFillRemaining(
-                hasScrollBody: false,
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.xl,
-                    vertical: AppSpacing.lg,
-                  ),
-                  child: Column(
-                    children: [
-                      const SizedBox(height: AppSpacing.md),
-                      Text(
-                        timeString,
-                        style: textTheme.displayLarge?.copyWith(fontSize: 72),
-                      ),
-                      if (label.isNotEmpty) ...[
-                        const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          label,
-                          style: textTheme.headlineSmall?.copyWith(
-                            color: AppColors.textSecondary,
-                          ),
-                          textAlign: TextAlign.center,
+          child: LayoutBuilder(
+            builder: (context, constraints) => SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.lg,
+              ),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: constraints.maxHeight - AppSpacing.lg * 2,
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                      // Top status badge pill (date or failed attempts)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.xs,
                         ),
-                      ],
-                      const Spacer(),
-                      const SizedBox(height: AppSpacing.md),
-                      AppCard(
-                        highlighted: true,
-                        padding: const EdgeInsets.all(AppSpacing.lg),
-                        child: Column(
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius:
+                              BorderRadius.circular(AppSpacing.radiusPill),
+                          border: Border.all(
+                            color: (hasFailures
+                                    ? AppColors.error
+                                    : AppColors.accent)
+                                .withValues(alpha: 0.45),
+                          ),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (widget.challengePreviewBuilder != null)
-                              widget.challengePreviewBuilder!(state.challenge)
-                            else
-                              ChallengeAnimation(
-                                challenge: state.challenge,
-                                size: 120,
-                              ),
-                            const SizedBox(height: AppSpacing.sm),
+                            Icon(
+                              hasFailures
+                                  ? Icons.error_outline_rounded
+                                  : Icons.notifications_active_rounded,
+                              size: 16,
+                              color: hasFailures
+                                  ? AppColors.error
+                                  : AppColors.accent,
+                            ),
+                            const SizedBox(width: AppSpacing.xs),
                             Text(
-                              state.challenge.shortCue,
-                              style: textTheme.headlineLarge?.copyWith(
-                                color: AppColors.accent,
+                              hasFailures
+                                  ? '${state.failedAttempts} failed ${state.failedAttempts == 1 ? 'attempt' : 'attempts'}'
+                                  : dateText,
+                              style: textTheme.bodyMedium?.copyWith(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w500,
+                                color: hasFailures
+                                    ? AppColors.error
+                                    : AppColors.textPrimary,
                               ),
                             ),
-                            const SizedBox(height: AppSpacing.xxs),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      // Concentric pulsing rings behind 72px ringing clock
+                      AnimatedBuilder(
+                        animation: _pulseController,
+                        builder: (context, child) {
+                          final scale = 0.92 + 0.14 * _pulseController.value;
+                          final opacity = 0.45 + 0.4 * _pulseController.value;
+                          return Stack(
+                            alignment: Alignment.center,
+                            children: [
+                              Transform.scale(
+                                scale: scale,
+                                child: Container(
+                                  width: 200,
+                                  height: 200,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    color: AppColors.accent
+                                        .withValues(alpha: 0.08 * opacity),
+                                    border: Border.all(
+                                      color: AppColors.accent
+                                          .withValues(alpha: 0.22 * opacity),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Transform.scale(
+                                scale: 0.96 + 0.08 * _pulseController.value,
+                                child: Container(
+                                  width: 156,
+                                  height: 156,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: AppColors.accent
+                                          .withValues(alpha: 0.35 * opacity),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              child!,
+                            ],
+                          );
+                        },
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
                             Text(
-                              state.challenge.description,
-                              style: textTheme.bodyMedium,
-                              textAlign: TextAlign.center,
+                              timeString,
+                              style: textTheme.displayLarge?.copyWith(
+                                fontSize: 72,
+                                height: 1.05,
+                                letterSpacing: -2.0,
+                              ),
                             ),
-                            if (state.failedAttempts > 0) ...[
-                              const SizedBox(height: AppSpacing.sm),
-                              _AttemptStatusPill(
-                                failedAttempts: state.failedAttempts,
-                                reason: state.lastFailureReason,
+                            if (label.isNotEmpty) ...[
+                              const SizedBox(height: 6),
+                              Text(
+                                label,
+                                style: textTheme.headlineSmall?.copyWith(
+                                  fontSize: 22,
+                                  color: AppColors.accent,
+                                ),
+                                textAlign: TextAlign.center,
                               ),
                             ],
                           ],
                         ),
                       ),
                       const SizedBox(height: AppSpacing.md),
-                      const Spacer(),
-                      if (state.errorMessage != null) ...[
-                        Text(
-                          state.errorMessage!,
-                          style: textTheme.bodyMedium?.copyWith(
-                            color: AppColors.error,
+                      // Stitch Challenge Preview Card (240px max width)
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 240),
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(AppSpacing.md),
+                          decoration: BoxDecoration(
+                            color: AppColors.surface,
+                            borderRadius:
+                                BorderRadius.circular(AppSpacing.radiusLg),
+                            border: Border.all(color: AppColors.borderSubtle),
                           ),
-                          textAlign: TextAlign.center,
+                          child: Column(
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.all(AppSpacing.xs),
+                                decoration: BoxDecoration(
+                                  color: AppColors.surfaceContainerLow,
+                                  borderRadius: BorderRadius.circular(
+                                    AppSpacing.radiusMd,
+                                  ),
+                                  border: Border.all(
+                                    color:
+                                        AppColors.accent.withValues(alpha: 0.3),
+                                  ),
+                                ),
+                                child: widget.challengePreviewBuilder != null
+                                    ? widget
+                                        .challengePreviewBuilder!(state.challenge)
+                                    : ChallengeAnimation(
+                                        challenge: state.challenge,
+                                        size: state.showEmergencyOff ? 88 : 104,
+                                      ),
+                              ),
+                              const SizedBox(height: AppSpacing.sm),
+                              Text(
+                                state.challenge.shortCue,
+                                style: textTheme.titleMedium?.copyWith(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              if (!state.showEmergencyOff) ...[
+                                const SizedBox(height: 2),
+                                Text(
+                                  "Today's challenge",
+                                  style: textTheme.labelMedium?.copyWith(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
                         ),
-                        const SizedBox(height: AppSpacing.sm),
-                      ],
-                      AppButton(
-                        label: 'Take selfie',
-                        icon: Icons.camera_front_rounded,
-                        isLoading: state.phase == RingingPhase.unlocking,
-                        onPressed: _onTakeSelfie,
                       ),
-                      if (state.showEmergencyOff) ...[
-                        const SizedBox(height: AppSpacing.md),
-                        HoldToConfirmButton(
-                          label: 'Emergency Off (hold 2s)',
-                          onConfirmed: _onEmergencyOff,
-                        ),
-                      ],
-                      const SizedBox(height: AppSpacing.xs),
+                      const SizedBox(height: AppSpacing.lg),
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (state.errorMessage != null) ...[
+                            Text(
+                              state.errorMessage!,
+                              style: textTheme.bodyMedium?.copyWith(
+                                color: AppColors.error,
+                              ),
+                              textAlign: TextAlign.center,
+                            ),
+                            const SizedBox(height: AppSpacing.sm),
+                          ],
+                          AppButton(
+                            label: 'Take selfie',
+                            icon: Icons.photo_camera_rounded,
+                            isLoading: state.phase == RingingPhase.unlocking,
+                            onPressed: _onTakeSelfie,
+                          ),
+                          if (state.showEmergencyOff) ...[
+                            const SizedBox(height: AppSpacing.md),
+                            HoldToConfirmButton(
+                              label: 'Emergency Off',
+                              onConfirmed: _onEmergencyOff,
+                            ),
+                          ] else ...[
+                            const SizedBox(height: AppSpacing.sm),
+                            Text(
+                              'No snooze. Pass the selfie to stop the alarm.',
+                              style: textTheme.bodyMedium?.copyWith(fontSize: 13),
+                              textAlign: TextAlign.center,
+                            ),
+                          ],
+                        ],
+                      ),
                     ],
                   ),
                 ),
               ),
-            ],
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _AttemptStatusPill extends StatelessWidget {
-  const _AttemptStatusPill({
-    required this.failedAttempts,
-    this.reason,
-  });
-
-  final int failedAttempts;
-  final String? reason;
-
-  @override
-  Widget build(BuildContext context) {
-    final text = reason != null && reason!.isNotEmpty
-        ? 'Attempt $failedAttempts failed · $reason'
-        : 'Attempt $failedAttempts failed · Try again';
-
-    return Container(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.md,
-        vertical: AppSpacing.xs,
-      ),
-      decoration: BoxDecoration(
-        color: AppColors.errorSubtle,
-        borderRadius: BorderRadius.circular(AppSpacing.radiusPill),
-      ),
-      child: Text(
-        text,
-        style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: AppColors.error,
-            ),
-        textAlign: TextAlign.center,
       ),
     );
   }
