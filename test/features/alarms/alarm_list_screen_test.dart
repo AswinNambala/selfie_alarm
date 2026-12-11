@@ -1,0 +1,75 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+
+import 'package:selfie_alarm/core/theme/app_theme.dart';
+import 'package:selfie_alarm/features/alarms/domain/alarm.dart';
+import 'package:selfie_alarm/features/alarms/presentation/alarm_list_screen.dart';
+import 'package:selfie_alarm/features/alarms/presentation/alarm_providers.dart';
+
+import 'fake_alarm_repository.dart';
+
+void main() {
+  group('AlarmListScreen', () {
+    testWidgets('shows empty state when there are no alarms', (tester) async {
+      final repo = FakeAlarmRepository();
+      final scheduler = FakeAlarmSchedulerPort();
+      addTearDown(repo.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            alarmRepositoryProvider.overrideWithValue(repo),
+            alarmSchedulerPortProvider.overrideWithValue(scheduler),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.dark(),
+            home: const AlarmListScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('No alarms yet'), findsOneWidget);
+      expect(find.text('Create first alarm'), findsOneWidget);
+    });
+
+    testWidgets('renders alarm cards and toggles enabled switch', (tester) async {
+      final repo = FakeAlarmRepository([
+        const Alarm(
+          id: 1,
+          hour: 6,
+          minute: 30,
+          label: 'Morning Run',
+          repeatDays: {1, 2, 3, 4, 5},
+        ),
+      ]);
+      final scheduler = FakeAlarmSchedulerPort();
+      addTearDown(repo.dispose);
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            alarmRepositoryProvider.overrideWithValue(repo),
+            alarmSchedulerPortProvider.overrideWithValue(scheduler),
+          ],
+          child: MaterialApp(
+            theme: AppTheme.dark(),
+            home: const AlarmListScreen(),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('06:30'), findsOneWidget);
+      expect(find.text('Morning Run · Weekdays'), findsOneWidget);
+
+      await tester.tap(find.byType(Switch));
+      await tester.pumpAndSettle();
+
+      expect(scheduler.cancelledIds, contains(1));
+      final updated = await repo.getAlarmById(1);
+      expect(updated?.isEnabled, isFalse);
+    });
+  });
+}
