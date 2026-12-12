@@ -7,7 +7,9 @@ import 'package:selfie_alarm/features/alarms/domain/alarm.dart';
 import 'package:selfie_alarm/features/alarms/presentation/alarm_edit_screen.dart';
 import 'package:selfie_alarm/features/alarms/presentation/alarm_list_screen.dart';
 import 'package:selfie_alarm/features/alarms/presentation/alarm_providers.dart';
+import 'package:selfie_alarm/features/settings/presentation/settings_providers.dart';
 
+import '../settings/settings_view_model_test.dart';
 import 'fake_alarm_repository.dart';
 
 void main() {
@@ -22,6 +24,8 @@ void main() {
           overrides: [
             alarmRepositoryProvider.overrideWithValue(repo),
             alarmSchedulerPortProvider.overrideWithValue(scheduler),
+            settingsRepositoryProvider
+                .overrideWithValue(FakeSettingsRepository()),
           ],
           child: MaterialApp(
             theme: AppTheme.dark(),
@@ -53,6 +57,8 @@ void main() {
           overrides: [
             alarmRepositoryProvider.overrideWithValue(repo),
             alarmSchedulerPortProvider.overrideWithValue(scheduler),
+            settingsRepositoryProvider
+                .overrideWithValue(FakeSettingsRepository()),
           ],
           child: MaterialApp(
             theme: AppTheme.dark(),
@@ -88,6 +94,8 @@ void main() {
           overrides: [
             alarmRepositoryProvider.overrideWithValue(repo),
             alarmSchedulerPortProvider.overrideWithValue(scheduler),
+            settingsRepositoryProvider
+                .overrideWithValue(FakeSettingsRepository()),
           ],
           child: MaterialApp(
             theme: AppTheme.dark(),
@@ -114,6 +122,8 @@ void main() {
           overrides: [
             alarmRepositoryProvider.overrideWithValue(repo),
             alarmSchedulerPortProvider.overrideWithValue(scheduler),
+            settingsRepositoryProvider
+                .overrideWithValue(FakeSettingsRepository()),
           ],
           child: MaterialApp(
             theme: AppTheme.dark(),

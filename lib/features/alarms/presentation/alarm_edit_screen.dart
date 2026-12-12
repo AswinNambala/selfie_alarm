@@ -8,6 +8,9 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_day_chip.dart';
 import '../../../core/widgets/app_switch.dart';
+import '../../../core/widgets/ringtone_picker_sheet.dart';
+import '../../settings/domain/app_settings.dart';
+import '../../settings/presentation/settings_providers.dart';
 import 'alarm_providers.dart';
 
 /// Add/Edit Alarm styled after the Stitch Dark Bottom Sheet with 3-column time wheel & quick presets.
@@ -36,12 +39,6 @@ class _AlarmEditScreenState extends ConsumerState<AlarmEditScreen> {
     'Friday',
     'Saturday',
     'Sunday',
-  ];
-
-  static const _soundOptions = <(String?, String)>[
-    (null, 'Warm Dawn (Default)'),
-    ('gentle_chime', 'Gentle morning chime'),
-    ('bright_pulse', 'Bright studio pulse'),
   ];
 
   @override
@@ -142,11 +139,40 @@ class _AlarmEditScreenState extends ConsumerState<AlarmEditScreen> {
     }
   }
 
+  Future<void> _openRingtonePicker() async {
+    final editState = ref.read(alarmEditViewModelProvider);
+    final settings =
+        ref.read(settingsViewModelProvider).value ?? const AppSettings();
+    final action = await showRingtonePickerSheet(
+      context,
+      title: 'Alarm ringtone',
+      defaultOptionTitle: 'Default from Settings',
+      defaultOptionSubtitle: settings.displayDefaultRingtone,
+      isUsingDefault: !editState.hasCustomSound,
+    );
+    if (!mounted || action == null) return;
+    final vm = ref.read(alarmEditViewModelProvider.notifier);
+    switch (action) {
+      case RingtonePickerAction.useDefault:
+        vm.setSoundUri(null);
+      case RingtonePickerAction.pickSystemRingtone:
+        await vm.pickSystemRingtone();
+      case RingtonePickerAction.pickAudioFile:
+        await vm.pickAudioFile();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(alarmEditViewModelProvider);
+    final settings =
+        ref.watch(settingsViewModelProvider).value ?? const AppSettings();
     final vm = ref.read(alarmEditViewModelProvider.notifier);
     final textTheme = Theme.of(context).textTheme;
+
+    final ringtoneLabel = state.hasCustomSound
+        ? (state.soundTitle ?? 'Custom ringtone')
+        : 'Default (${settings.displayDefaultRingtone})';
 
     const weekdays = {1, 2, 3, 4, 5};
     final weekdaysSelected = setEquals(state.repeatDays, weekdays);
@@ -364,39 +390,46 @@ class _AlarmEditScreenState extends ConsumerState<AlarmEditScreen> {
                                         ),
                                       ),
                                       const Divider(),
-                                      Padding(
-                                        padding: const EdgeInsets.symmetric(
-                                          horizontal: AppSpacing.md,
-                                          vertical: AppSpacing.xs,
-                                        ),
-                                        child:
-                                            DropdownButtonFormField<String?>(
-                                          initialValue: state.soundUri,
-                                          isExpanded: true,
-                                          decoration: const InputDecoration(
-                                            labelText: 'Ringtone',
-                                            border: InputBorder.none,
-                                            enabledBorder: InputBorder.none,
-                                            focusedBorder: InputBorder.none,
-                                            filled: false,
-                                            contentPadding: EdgeInsets.zero,
+                                      InkWell(
+                                        onTap: _openRingtonePicker,
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(
+                                            horizontal: AppSpacing.md,
+                                            vertical: AppSpacing.md,
                                           ),
-                                          dropdownColor:
-                                              AppColors.surfaceElevated,
-                                          items: _soundOptions
-                                              .map(
-                                                (opt) =>
-                                                    DropdownMenuItem<String?>(
-                                                  value: opt.$1,
-                                                  child: Text(
-                                                    opt.$2,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
+                                          child: Row(
+                                            children: [
+                                              Text(
+                                                'Ringtone',
+                                                style: textTheme.titleMedium,
+                                              ),
+                                              const SizedBox(
+                                                width: AppSpacing.md,
+                                              ),
+                                              Expanded(
+                                                child: Text(
+                                                  ringtoneLabel,
+                                                  textAlign: TextAlign.right,
+                                                  maxLines: 1,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
+                                                  style: textTheme.bodyMedium
+                                                      ?.copyWith(
+                                                    color: state.hasCustomSound
+                                                        ? AppColors.accent
+                                                        : AppColors
+                                                            .textSecondary,
                                                   ),
                                                 ),
-                                              )
-                                              .toList(),
-                                          onChanged: vm.setSoundUri,
+                                              ),
+                                              const SizedBox(width: 4),
+                                              const Icon(
+                                                Icons.chevron_right_rounded,
+                                                color: AppColors.textSecondary,
+                                                size: 20,
+                                              ),
+                                            ],
+                                          ),
                                         ),
                                       ),
                                       const Divider(),

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/platform/native_alarm_channel.dart';
 import '../domain/alarm.dart';
 import 'alarm_providers.dart';
 
@@ -14,6 +15,7 @@ class AlarmEditState {
     this.isEnabled = true,
     this.repeatDays = const <int>{},
     this.soundUri,
+    this.soundTitle,
     this.vibrate = true,
     this.gradualVolume = true,
     this.isSaving = false,
@@ -28,6 +30,7 @@ class AlarmEditState {
   final bool isEnabled;
   final Set<int> repeatDays;
   final String? soundUri;
+  final String? soundTitle;
   final bool vibrate;
   final bool gradualVolume;
   final bool isSaving;
@@ -35,6 +38,7 @@ class AlarmEditState {
   final String? errorMessage;
 
   bool get isEditing => id != null;
+  bool get hasCustomSound => soundUri != null && soundUri!.isNotEmpty;
 
   Alarm toAlarm() {
     return Alarm(
@@ -59,6 +63,7 @@ class AlarmEditState {
     bool? isEnabled,
     Set<int>? repeatDays,
     String? soundUri,
+    String? soundTitle,
     bool clearSoundUri = false,
     bool? vibrate,
     bool? gradualVolume,
@@ -75,6 +80,7 @@ class AlarmEditState {
       isEnabled: isEnabled ?? this.isEnabled,
       repeatDays: repeatDays ?? this.repeatDays,
       soundUri: clearSoundUri ? null : (soundUri ?? this.soundUri),
+      soundTitle: clearSoundUri ? null : (soundTitle ?? this.soundTitle),
       vibrate: vibrate ?? this.vibrate,
       gradualVolume: gradualVolume ?? this.gradualVolume,
       isSaving: isSaving ?? this.isSaving,
@@ -108,6 +114,16 @@ class AlarmEditViewModel extends Notifier<AlarmEditState> {
       );
       return;
     }
+    String? resolvedTitle;
+    if (existing.soundUri != null && existing.soundUri!.isNotEmpty) {
+      try {
+        resolvedTitle = await ref
+            .read(nativeAlarmBridgeProvider)
+            .getRingtoneTitle(existing.soundUri);
+      } catch (_) {
+        resolvedTitle = 'Custom ringtone';
+      }
+    }
     state = AlarmEditState(
       id: existing.id,
       hour: existing.hour,
@@ -116,6 +132,7 @@ class AlarmEditViewModel extends Notifier<AlarmEditState> {
       isEnabled: existing.isEnabled,
       repeatDays: Set<int>.from(existing.repeatDays),
       soundUri: existing.soundUri,
+      soundTitle: resolvedTitle,
       vibrate: existing.vibrate,
       gradualVolume: existing.gradualVolume,
     );
@@ -137,11 +154,27 @@ class AlarmEditViewModel extends Notifier<AlarmEditState> {
     state = state.copyWith(repeatDays: next);
   }
 
-  void setSoundUri(String? uri) {
+  void setSoundUri(String? uri, {String? title}) {
     if (uri == null || uri.isEmpty) {
       state = state.copyWith(clearSoundUri: true);
     } else {
-      state = state.copyWith(soundUri: uri);
+      state = state.copyWith(soundUri: uri, soundTitle: title);
+    }
+  }
+
+  Future<void> pickSystemRingtone() async {
+    final picked = await ref
+        .read(nativeAlarmBridgeProvider)
+        .pickSystemRingtone(currentUri: state.soundUri);
+    if (picked != null) {
+      state = state.copyWith(soundUri: picked.uri, soundTitle: picked.title);
+    }
+  }
+
+  Future<void> pickAudioFile() async {
+    final picked = await ref.read(nativeAlarmBridgeProvider).pickAudioFile();
+    if (picked != null) {
+      state = state.copyWith(soundUri: picked.uri, soundTitle: picked.title);
     }
   }
 

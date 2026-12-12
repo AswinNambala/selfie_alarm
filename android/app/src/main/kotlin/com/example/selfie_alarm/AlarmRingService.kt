@@ -152,9 +152,19 @@ class AlarmRingService : Service() {
 
     private fun startAudio(soundUriString: String?, gradualVolume: Boolean) {
         stopAudio()
-        val uri: Uri = resolveAlarmUri(soundUriString)
+        val primaryUri: Uri = resolveAlarmUri(soundUriString)
+        val fallbackUri: Uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+
+        if (!tryStartPlayer(primaryUri, gradualVolume) && primaryUri != fallbackUri) {
+            tryStartPlayer(fallbackUri, gradualVolume)
+        }
+    }
+
+    private fun tryStartPlayer(uri: Uri, gradualVolume: Boolean): Boolean {
         val player = MediaPlayer()
-        try {
+        return try {
             player.setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_ALARM)
@@ -174,15 +184,24 @@ class AlarmRingService : Service() {
                 player.start()
             }
             mediaPlayer = player
+            true
         } catch (_: Exception) {
             player.release()
+            false
         }
     }
 
     private fun resolveAlarmUri(soundUriString: String?): Uri {
+        // 1. Per-alarm custom ringtone always takes priority.
         if (!soundUriString.isNullOrBlank() && soundUriString.contains("://")) {
             return Uri.parse(soundUriString)
         }
+        // 2. Otherwise use the global default ringtone configured in Settings.
+        val globalDefault = AlarmMirrorStore.getDefaultSoundUri(this)
+        if (!globalDefault.isNullOrBlank() && globalDefault.contains("://")) {
+            return Uri.parse(globalDefault)
+        }
+        // 3. System default alarm tone.
         return RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
             ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)

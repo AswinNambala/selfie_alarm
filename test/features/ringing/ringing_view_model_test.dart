@@ -18,6 +18,10 @@ class FakeNativeAlarmBridge implements NativeAlarmBridge {
   PendingRingingAlarm? pendingAlarm;
   bool keyguardDismissResult = true;
   final List<({int alarmId, String reason})> stoppedCalls = [];
+  PickedRingtone? nextPickedRingtone;
+  PickedRingtone? nextPickedAudioFile;
+  String? lastDefaultRingtoneUri;
+  int setDefaultRingtoneCalls = 0;
 
   @override
   Future<bool> scheduleAlarm(Alarm alarm, DateTime triggerAt) async => true;
@@ -60,6 +64,23 @@ class FakeNativeAlarmBridge implements NativeAlarmBridge {
 
   @override
   Future<void> openFullScreenIntentSettings() async {}
+
+  @override
+  Future<PickedRingtone?> pickSystemRingtone({String? currentUri}) async =>
+      nextPickedRingtone;
+
+  @override
+  Future<PickedRingtone?> pickAudioFile() async => nextPickedAudioFile;
+
+  @override
+  Future<void> setDefaultRingtone(String? uri) async {
+    setDefaultRingtoneCalls++;
+    lastDefaultRingtoneUri = uri;
+  }
+
+  @override
+  Future<String> getRingtoneTitle(String? uri) async =>
+      uri == null ? 'System default alarm' : 'Custom Tone';
 }
 
 class FakePhotoCacheStore implements PhotoCacheStore {

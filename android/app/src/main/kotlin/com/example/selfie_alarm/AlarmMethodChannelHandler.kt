@@ -5,9 +5,11 @@ import android.app.KeyguardManager
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
+import android.media.RingtoneManager
 import android.net.Uri
 import android.os.Build
 import android.os.PowerManager
+import android.provider.OpenableColumns
 import android.provider.Settings
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
@@ -16,6 +18,8 @@ import io.flutter.plugin.common.MethodChannel
 class AlarmMethodChannelHandler(
     private val activity: Activity,
 ) : MethodChannel.MethodCallHandler {
+
+    private var pendingPickerResult: MethodChannel.Result? = null
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
@@ -40,7 +44,137 @@ class AlarmMethodChannelHandler(
                 openFullScreenIntentSettings()
                 result.success(null)
             }
+            "pickSystemRingtone" -> handlePickSystemRingtone(call, result)
+            "pickAudioFile" -> handlePickAudioFile(result)
+            "setDefaultRingtone" -> {
+                val uri = call.argument<String>("uri")
+                AlarmMirrorStore.setDefaultSoundUri(activity, uri)
+                result.success(null)
+            }
+            "getRingtoneTitle" -> {
+                val uriStr = call.argument<String>("uri")
+                result.success(resolveUriTitle(uriStr))
+            }
             else -> result.notImplemented()
+        }
+    }
+
+    fun handleActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
+        if (requestCode != REQ_PICK_RINGTONE && requestCode != REQ_PICK_AUDIO_FILE) {
+            return false
+        }
+        val callback = pendingPickerResult
+        pendingPickerResult = null
+        if (callback == null) return true
+
+        if (resultCode != Activity.RESULT_OK || data == null) {
+            callback.success(null)
+            return true
+        }
+
+        val uri: Uri? = if (requestCode == REQ_PICK_RINGTONE) {
+            @Suppress("DEPRECATION")
+            data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+        } else {
+            data.data?.also { pickedUri ->
+                try {
+                    activity.contentResolver.takePersistableUriPermission(
+                        pickedUri,
+                        Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                    )
+                } catch (_: SecurityException) {
+                }
+            }
+        }
+
+        if (uri == null) {
+            callback.success(null)
+            return true
+        }
+
+        val uriString = uri.toString()
+        val title = resolveUriTitle(uriString)
+        callback.success(mapOf("uri" to uriString, "title" to title))
+        return true
+    }
+
+    private fun handlePickSystemRingtone(call: MethodCall, result: MethodChannel.Result) {
+        pendingPickerResult?.success(null)
+        pendingPickerResult = result
+        val currentUriStr = call.argument<String>("currentUri")
+        val existingUri = if (!currentUriStr.isNullOrBlank() && currentUriStr.contains("://")) {
+            Uri.parse(currentUriStr)
+        } else {
+            RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+        }
+
+        val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+            putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALL)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Select Alarm Ringtone")
+            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+            putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existingUri)
+        }
+        try {
+            @Suppress("DEPRECATION")
+            activity.startActivityForResult(intent, REQ_PICK_RINGTONE)
+        } catch (e: Exception) {
+            pendingPickerResult = null
+            result.error("PICKER_UNAVAILABLE", e.message, null)
+        }
+    }
+
+    private fun handlePickAudioFile(result: MethodChannel.Result) {
+        pendingPickerResult?.success(null)
+        pendingPickerResult = result
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "audio/*"
+            addFlags(
+                Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                    Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION,
+            )
+        }
+        try {
+            @Suppress("DEPRECATION")
+            activity.startActivityForResult(intent, REQ_PICK_AUDIO_FILE)
+        } catch (e: Exception) {
+            pendingPickerResult = null
+            result.error("PICKER_UNAVAILABLE", e.message, null)
+        }
+    }
+
+    private fun resolveUriTitle(uriStr: String?): String {
+        if (uriStr.isNullOrBlank() || !uriStr.contains("://")) {
+            return "System default alarm"
+        }
+        val uri = Uri.parse(uriStr)
+        // First try querying OpenableColumns.DISPLAY_NAME (works for picked MP3/M4A files).
+        try {
+            activity.contentResolver.query(
+                uri,
+                arrayOf(OpenableColumns.DISPLAY_NAME),
+                null,
+                null,
+                null,
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    val idx = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                    if (idx >= 0) {
+                        val name = cursor.getString(idx)
+                        if (!name.isNullOrBlank()) {
+                            return name.substringBeforeLast('.')
+                        }
+                    }
+                }
+            }
+        } catch (_: Exception) {
+        }
+        // Fallback to RingtoneManager title (works for system ringtones).
+        return try {
+            RingtoneManager.getRingtone(activity, uri)?.getTitle(activity) ?: "Custom ringtone"
+        } catch (_: Exception) {
+            "Custom ringtone"
         }
     }
 
@@ -175,10 +309,14 @@ class AlarmMethodChannelHandler(
 
     companion object {
         const val CHANNEL_NAME = "com.example.selfie_alarm/native_alarm"
+        private const val REQ_PICK_RINGTONE = 7001
+        private const val REQ_PICK_AUDIO_FILE = 7002
 
-        fun register(activity: Activity, flutterEngine: FlutterEngine) {
+        fun register(activity: Activity, flutterEngine: FlutterEngine): AlarmMethodChannelHandler {
+            val handler = AlarmMethodChannelHandler(activity)
             MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL_NAME)
-                .setMethodCallHandler(AlarmMethodChannelHandler(activity))
+                .setMethodCallHandler(handler)
+            return handler
         }
     }
 }

@@ -120,9 +120,23 @@ object AlarmMirrorStore {
     private const val PREFS_NAME = "selfie_alarm_native_mirror"
     private const val KEY_ALARMS = "enabled_alarms_json"
     private const val KEY_PENDING_RINGING = "pending_ringing_json"
+    private const val KEY_DEFAULT_SOUND_URI = "default_sound_uri"
 
     private fun prefs(context: Context) =
         context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+
+    fun setDefaultSoundUri(context: Context, uri: String?) {
+        val editor = prefs(context).edit()
+        if (uri.isNullOrBlank()) {
+            editor.remove(KEY_DEFAULT_SOUND_URI)
+        } else {
+            editor.putString(KEY_DEFAULT_SOUND_URI, uri)
+        }
+        editor.apply()
+    }
+
+    fun getDefaultSoundUri(context: Context): String? =
+        prefs(context).getString(KEY_DEFAULT_SOUND_URI, null)
 
     fun saveAlarm(context: Context, record: AlarmRecord) {
         val current = getAllAlarms(context).filterNot { it.id == record.id }.toMutableList()

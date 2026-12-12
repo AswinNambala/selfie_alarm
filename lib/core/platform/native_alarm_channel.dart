@@ -48,6 +48,25 @@ class PendingRingingAlarm {
       DateTime.fromMillisecondsSinceEpoch(startedAtMillis);
 }
 
+/// Selected ringtone or audio file returned by the Android system picker.
+@immutable
+class PickedRingtone {
+  const PickedRingtone({
+    required this.uri,
+    required this.title,
+  });
+
+  factory PickedRingtone.fromMap(Map<Object?, Object?> map) {
+    return PickedRingtone(
+      uri: (map['uri'] as String?) ?? '',
+      title: (map['title'] as String?) ?? 'Custom ringtone',
+    );
+  }
+
+  final String uri;
+  final String title;
+}
+
 /// Abstract bridge to Android native alarm scheduling, ringing, and settings.
 abstract class NativeAlarmBridge {
   Future<bool> scheduleAlarm(Alarm alarm, DateTime triggerAt);
@@ -62,6 +81,10 @@ abstract class NativeAlarmBridge {
   Future<bool> isIgnoringBatteryOptimizations();
   Future<bool> canUseFullScreenIntent();
   Future<void> openFullScreenIntentSettings();
+  Future<PickedRingtone?> pickSystemRingtone({String? currentUri});
+  Future<PickedRingtone?> pickAudioFile();
+  Future<void> setDefaultRingtone(String? uri);
+  Future<String> getRingtoneTitle(String? uri);
 }
 
 /// MethodChannel implementation backed by [AlarmMethodChannelHandler] in Kotlin.
@@ -169,6 +192,41 @@ class MethodChannelNativeAlarmBridge implements NativeAlarmBridge {
   @override
   Future<void> openFullScreenIntentSettings() async {
     await _channel.invokeMethod<void>('openFullScreenIntentSettings');
+  }
+
+  @override
+  Future<PickedRingtone?> pickSystemRingtone({String? currentUri}) async {
+    final raw = await _channel.invokeMethod<Map<Object?, Object?>>(
+      'pickSystemRingtone',
+      {'currentUri': currentUri},
+    );
+    if (raw == null) return null;
+    final picked = PickedRingtone.fromMap(raw);
+    return picked.uri.isEmpty ? null : picked;
+  }
+
+  @override
+  Future<PickedRingtone?> pickAudioFile() async {
+    final raw =
+        await _channel.invokeMethod<Map<Object?, Object?>>('pickAudioFile');
+    if (raw == null) return null;
+    final picked = PickedRingtone.fromMap(raw);
+    return picked.uri.isEmpty ? null : picked;
+  }
+
+  @override
+  Future<void> setDefaultRingtone(String? uri) async {
+    await _channel.invokeMethod<void>('setDefaultRingtone', {'uri': uri});
+  }
+
+  @override
+  Future<String> getRingtoneTitle(String? uri) async {
+    if (uri == null || uri.isEmpty) return 'System default alarm';
+    final title = await _channel.invokeMethod<String>(
+      'getRingtoneTitle',
+      {'uri': uri},
+    );
+    return title ?? 'Custom ringtone';
   }
 }
 
