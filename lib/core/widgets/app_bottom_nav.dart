@@ -25,31 +25,37 @@ class AppBottomNav extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: SizedBox(
-          height: 64,
-          child: Row(
-            children: [
-              Expanded(
-                child: _NavTabItem(
-                  icon: Icons.alarm_rounded,
-                  label: 'Alarms',
-                  selected: currentIndex == 0,
-                  onTap: () {
-                    if (currentIndex != 0) context.go('/');
-                  },
-                ),
+        child: Center(
+          heightFactor: 1,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: SizedBox(
+              height: 64,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _NavTabItem(
+                      icon: Icons.alarm_rounded,
+                      label: 'Alarms',
+                      selected: currentIndex == 0,
+                      onTap: () {
+                        if (currentIndex != 0) context.go('/');
+                      },
+                    ),
+                  ),
+                  Expanded(
+                    child: _NavTabItem(
+                      icon: Icons.settings_rounded,
+                      label: 'Settings',
+                      selected: currentIndex == 1,
+                      onTap: () {
+                        if (currentIndex != 1) context.go('/settings');
+                      },
+                    ),
+                  ),
+                ],
               ),
-              Expanded(
-                child: _NavTabItem(
-                  icon: Icons.settings_rounded,
-                  label: 'Settings',
-                  selected: currentIndex == 1,
-                  onTap: () {
-                    if (currentIndex != 1) context.go('/settings');
-                  },
-                ),
-              ),
-            ],
+            ),
           ),
         ),
       ),

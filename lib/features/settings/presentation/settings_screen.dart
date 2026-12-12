@@ -7,6 +7,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_bottom_nav.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/responsive_center.dart';
 import '../../../core/widgets/ringtone_picker_sheet.dart';
 import '../../../core/widgets/section_header.dart';
 import '../domain/app_settings.dart';
@@ -55,7 +56,9 @@ class SettingsScreen extends ConsumerWidget {
         title: const Text('Settings'),
       ),
       bottomNavigationBar: const AppBottomNav(currentIndex: 1),
-      body: ListView(
+      body: ResponsiveCenter(
+        maxWidth: 640,
+        child: ListView(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.lg,
           AppSpacing.sm,
@@ -217,6 +220,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
         ],
+        ),
       ),
     );
   }

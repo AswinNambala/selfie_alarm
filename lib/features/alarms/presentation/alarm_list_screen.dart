@@ -7,6 +7,7 @@ import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_bottom_nav.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_switch.dart';
+import '../../../core/widgets/responsive_center.dart';
 import '../domain/alarm.dart';
 import '../domain/next_occurrence_calculator.dart';
 import 'alarm_providers.dart';
@@ -40,103 +41,109 @@ class AlarmListScreen extends ConsumerWidget {
           ),
           data: (state) {
             if (state.alarms.isEmpty) {
-              return Column(
-                children: [
-                  const _DashboardHeader(nextAlarmTime: null),
-                  Expanded(
-                    child: _EmptyAlarmsView(
-                      onCreateTap: () => context.push('/alarm/new'),
+              return ResponsiveCenter(
+                maxWidth: 640,
+                child: Column(
+                  children: [
+                    const _DashboardHeader(nextAlarmTime: null),
+                    Expanded(
+                      child: _EmptyAlarmsView(
+                        onCreateTap: () => context.push('/alarm/new'),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               );
             }
 
             final nextAlarmTime = state.nextActiveAlarmTime();
             final nextAlarmId = _findNextAlarmId(state.alarms);
 
-            return Column(
-              children: [
-                _DashboardHeader(nextAlarmTime: nextAlarmTime),
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.lg,
-                      AppSpacing.xs,
-                      AppSpacing.lg,
-                      96,
-                    ),
-                    children: [
-                      for (final alarm in state.alarms) ...[
-                        Dismissible(
-                          key: ValueKey('alarm_${alarm.id ?? alarm.hashCode}'),
-                          direction: DismissDirection.endToStart,
-                          background: Container(
-                            alignment: Alignment.centerRight,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: AppSpacing.xl,
-                            ),
-                            decoration: BoxDecoration(
-                              color: AppColors.errorSubtle,
-                              borderRadius:
-                                  BorderRadius.circular(AppSpacing.radiusLg),
-                              border: Border.all(
-                                color: AppColors.error.withValues(alpha: 0.5),
+            return ResponsiveCenter(
+              maxWidth: 640,
+              child: Column(
+                children: [
+                  _DashboardHeader(nextAlarmTime: nextAlarmTime),
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.lg,
+                        AppSpacing.xs,
+                        AppSpacing.lg,
+                        96,
+                      ),
+                      children: [
+                        for (final alarm in state.alarms) ...[
+                          Dismissible(
+                            key: ValueKey('alarm_${alarm.id ?? alarm.hashCode}'),
+                            direction: DismissDirection.endToStart,
+                            background: Container(
+                              alignment: Alignment.centerRight,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: AppSpacing.xl,
+                              ),
+                              decoration: BoxDecoration(
+                                color: AppColors.errorSubtle,
+                                borderRadius:
+                                    BorderRadius.circular(AppSpacing.radiusLg),
+                                border: Border.all(
+                                  color: AppColors.error.withValues(alpha: 0.5),
+                                ),
+                              ),
+                              child: const Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'Delete',
+                                    style: TextStyle(
+                                      color: AppColors.error,
+                                      fontWeight: FontWeight.w700,
+                                      fontSize: 15,
+                                    ),
+                                  ),
+                                  SizedBox(width: AppSpacing.xs),
+                                  Icon(
+                                    Icons.delete_outline_rounded,
+                                    color: AppColors.error,
+                                    size: 24,
+                                  ),
+                                ],
                               ),
                             ),
-                            child: const Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  'Delete',
-                                  style: TextStyle(
-                                    color: AppColors.error,
-                                    fontWeight: FontWeight.w700,
-                                    fontSize: 15,
-                                  ),
-                                ),
-                                SizedBox(width: AppSpacing.xs),
-                                Icon(
-                                  Icons.delete_outline_rounded,
-                                  color: AppColors.error,
-                                  size: 24,
-                                ),
-                              ],
-                            ),
-                          ),
-                          onDismissed: (_) {
-                            if (alarm.id != null) {
-                              ref
-                                  .read(alarmListViewModelProvider.notifier)
-                                  .deleteAlarm(alarm.id!);
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Alarm deleted')),
-                              );
-                            }
-                          },
-                          child: _StitchAlarmCard(
-                            alarm: alarm,
-                            isNextAlarm: alarm.id != null &&
-                                alarm.id == nextAlarmId &&
-                                alarm.isEnabled,
-                            onTap: () {
+                            onDismissed: (_) {
                               if (alarm.id != null) {
-                                context.push('/alarm/${alarm.id}/edit');
+                                ref
+                                    .read(alarmListViewModelProvider.notifier)
+                                    .deleteAlarm(alarm.id!);
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(content: Text('Alarm deleted')),
+                                );
                               }
                             },
-                            onToggle: (enabled) {
-                              ref
-                                  .read(alarmListViewModelProvider.notifier)
-                                  .toggleAlarm(alarm, isEnabled: enabled);
-                            },
+                            child: _StitchAlarmCard(
+                              alarm: alarm,
+                              isNextAlarm: alarm.id != null &&
+                                  alarm.id == nextAlarmId &&
+                                  alarm.isEnabled,
+                              onTap: () {
+                                if (alarm.id != null) {
+                                  context.push('/alarm/${alarm.id}/edit');
+                                }
+                              },
+                              onToggle: (enabled) {
+                                ref
+                                    .read(alarmListViewModelProvider.notifier)
+                                    .toggleAlarm(alarm, isEnabled: enabled);
+                              },
+                            ),
                           ),
-                        ),
-                        const SizedBox(height: AppSpacing.md),
+                          const SizedBox(height: AppSpacing.md),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             );
           },
         ),
@@ -206,29 +213,36 @@ class _DashboardHeader extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(8),
-                    child: Image.asset(
-                      'assets/logo.png',
-                      width: 28,
-                      height: 28,
-                      fit: BoxFit.cover,
+              Flexible(
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(8),
+                      child: Image.asset(
+                        'assets/logo.png',
+                        width: 28,
+                        height: 28,
+                        fit: BoxFit.cover,
+                      ),
                     ),
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Text(
-                    'Selfie Alarm',
-                    style: textTheme.headlineSmall?.copyWith(
-                      fontSize: 22,
-                      fontWeight: FontWeight.w600,
-                      letterSpacing: -0.25,
+                    const SizedBox(width: AppSpacing.xs),
+                    Flexible(
+                      child: Text(
+                        'Selfie Alarm',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: textTheme.headlineSmall?.copyWith(
+                          fontSize: 22,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: -0.25,
+                        ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
+              const SizedBox(width: AppSpacing.xs),
               Text(
                 'No snooze',
                 style: textTheme.labelMedium?.copyWith(
@@ -260,13 +274,17 @@ class _DashboardHeader extends StatelessWidget {
                     color: AppColors.accent,
                   ),
                   const SizedBox(width: AppSpacing.xs),
-                  Text(
-                    'Next alarm ${NextOccurrenceCalculator.formatCountdown(nextAlarmTime!)}',
-                    style: textTheme.bodyMedium?.copyWith(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w500,
-                      color: AppColors.textPrimary,
-                      fontFeatures: const [FontFeature.tabularFigures()],
+                  Flexible(
+                    child: Text(
+                      'Next alarm ${NextOccurrenceCalculator.formatCountdown(nextAlarmTime!)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: textTheme.bodyMedium?.copyWith(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textPrimary,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
                     ),
                   ),
                 ],
@@ -381,12 +399,16 @@ class _StitchAlarmCard extends StatelessWidget {
                                     : AppColors.textSecondary,
                               ),
                               const SizedBox(width: 5),
-                              Text(
-                                'Selfie to dismiss',
-                                style: textTheme.labelMedium?.copyWith(
-                                  color: isNextAlarm
-                                      ? AppColors.accent
-                                      : AppColors.textSecondary,
+                              Flexible(
+                                child: Text(
+                                  'Selfie to dismiss',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: textTheme.labelMedium?.copyWith(
+                                    color: isNextAlarm
+                                        ? AppColors.accent
+                                        : AppColors.textSecondary,
+                                  ),
                                 ),
                               ),
                             ],
@@ -403,7 +425,6 @@ class _StitchAlarmCard extends StatelessWidget {
                 ),
                 const SizedBox(height: AppSpacing.md),
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: List.generate(7, (index) {
                     final day = index + 1;
                     final active = alarm.repeatDays.contains(day);
@@ -421,20 +442,24 @@ class _StitchAlarmCard extends StatelessWidget {
                         ? Border.all(color: AppColors.outline)
                         : null;
 
-                    return Container(
-                      width: 32,
-                      height: 32,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        color: fillColor,
-                        shape: BoxShape.circle,
-                        border: dayBorder,
-                      ),
-                      child: Text(
-                        _dayInitials[index],
-                        style: textTheme.labelMedium?.copyWith(
-                          color: textColor,
-                          fontWeight: FontWeight.w600,
+                    return Expanded(
+                      child: Center(
+                        child: Container(
+                          width: 30,
+                          height: 30,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: fillColor,
+                            shape: BoxShape.circle,
+                            border: dayBorder,
+                          ),
+                          child: Text(
+                            _dayInitials[index],
+                            style: textTheme.labelMedium?.copyWith(
+                              color: textColor,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
                       ),
                     );

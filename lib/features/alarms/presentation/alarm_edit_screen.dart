@@ -185,24 +185,28 @@ class _AlarmEditScreenState extends ConsumerState<AlarmEditScreen> {
           children: [
             const SizedBox(height: AppSpacing.xs),
             Expanded(
-              child: Container(
-                width: double.infinity,
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(32),
-                  ),
-                  border: const Border(
-                    top: BorderSide(color: AppColors.borderSubtle),
-                  ),
-                  boxShadow: [
-                    BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.6),
-                      blurRadius: 40,
-                      offset: const Offset(0, -12),
+              child: Align(
+                alignment: Alignment.bottomCenter,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 560),
+                  child: Container(
+                    width: double.infinity,
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: const BorderRadius.vertical(
+                        top: Radius.circular(32),
+                      ),
+                      border: const Border(
+                        top: BorderSide(color: AppColors.borderSubtle),
+                      ),
+                      boxShadow: [
+                        BoxShadow(
+                          color: Colors.black.withValues(alpha: 0.6),
+                          blurRadius: 40,
+                          offset: const Offset(0, -12),
+                        ),
+                      ],
                     ),
-                  ],
-                ),
                 child: (!_initialized || state.isLoading)
                     ? const Center(
                         child: CircularProgressIndicator(
@@ -479,6 +483,8 @@ class _AlarmEditScreenState extends ConsumerState<AlarmEditScreen> {
                           ),
                         ],
                       ),
+                  ),
+                ),
               ),
             ),
           ],
@@ -707,15 +713,20 @@ class _PresetChip extends StatelessWidget {
                 : AppColors.borderSubtle,
           ),
         ),
-        child: Text(
-          label,
-          style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                fontSize: 13,
-                fontWeight: FontWeight.w500,
-                color: selected
-                    ? AppColors.onPrimaryContainer
-                    : AppColors.textPrimary,
-              ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w500,
+                  color: selected
+                      ? AppColors.onPrimaryContainer
+                      : AppColors.textPrimary,
+                ),
+          ),
         ),
       ),
     );

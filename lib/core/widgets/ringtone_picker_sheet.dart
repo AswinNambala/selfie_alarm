@@ -24,6 +24,7 @@ Future<RingtonePickerAction?> showRingtonePickerSheet(
   return showModalBottomSheet<RingtonePickerAction>(
     context: context,
     isScrollControlled: true,
+    constraints: const BoxConstraints(maxWidth: 520),
     backgroundColor: AppColors.surface,
     shape: const RoundedRectangleBorder(
       borderRadius: BorderRadius.vertical(top: Radius.circular(28)),

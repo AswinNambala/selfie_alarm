@@ -335,130 +335,156 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
                     ),
                   ),
 
-                // Stitch oval face frame progress ring (224x288).
+                // Responsive oval face frame progress ring (adapts to phones, landscape, and tablets).
                 IgnorePointer(
-                  child: Center(
-                    child: CustomPaint(
-                      size: const Size(224, 288),
-                      painter: _OvalProgressPainter(
-                        progress: progressValue.clamp(0.0, 1.0),
-                        activeColor: challengeState.holdProgress > 0
-                            ? accentColor
-                            : accentColor.withValues(alpha: 0.75),
-                        trackColor: fillLight
-                            ? Colors.white.withValues(alpha: 0.85)
-                            : AppColors.borderSubtle,
-                      ),
-                    ),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      final ovalW =
+                          (constraints.maxWidth * 0.62).clamp(150.0, 260.0);
+                      final ovalH =
+                          (constraints.maxHeight * 0.44).clamp(160.0, 320.0);
+                      return Center(
+                        child: CustomPaint(
+                          size: Size(ovalW, ovalH),
+                          painter: _OvalProgressPainter(
+                            progress: progressValue.clamp(0.0, 1.0),
+                            activeColor: challengeState.holdProgress > 0
+                                ? accentColor
+                                : accentColor.withValues(alpha: 0.75),
+                            trackColor: fillLight
+                                ? Colors.white.withValues(alpha: 0.85)
+                                : AppColors.borderSubtle,
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
 
-                // Top instruction banner.
+                // Top instruction banner (centered at maxWidth 520 on tablets).
                 Positioned(
                   top: AppSpacing.md,
                   left: AppSpacing.md,
                   right: AppSpacing.md,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                      vertical: AppSpacing.sm,
-                    ),
-                    decoration: BoxDecoration(
-                      color: cardBg,
-                      borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
-                      border: Border.all(
-                        color: accentColor.withValues(alpha: 0.45),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        ChallengeAnimation(
-                          challenge: challengeState.challenge,
-                          size: 56,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 520),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.sm,
                         ),
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                challengeState.challenge.shortCue,
-                                style: textTheme.headlineSmall?.copyWith(
-                                  color: accentColor,
-                                ),
-                              ),
-                              Text(
-                                challengeState.liveResult?.reason ??
-                                    'Hold steady for a moment',
-                                style: textTheme.bodyMedium?.copyWith(
-                                  color: primaryText,
-                                ),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
+                        decoration: BoxDecoration(
+                          color: cardBg,
+                          borderRadius:
+                              BorderRadius.circular(AppSpacing.radiusMd),
+                          border: Border.all(
+                            color: accentColor.withValues(alpha: 0.45),
                           ),
                         ),
-                      ],
+                        child: Row(
+                          children: [
+                            ChallengeAnimation(
+                              challenge: challengeState.challenge,
+                              size: 52,
+                            ),
+                            const SizedBox(width: AppSpacing.sm),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    challengeState.challenge.shortCue,
+                                    style: textTheme.headlineSmall?.copyWith(
+                                      color: accentColor,
+                                    ),
+                                  ),
+                                  Text(
+                                    challengeState.liveResult?.reason ??
+                                        'Hold steady for a moment',
+                                    style: textTheme.bodyMedium?.copyWith(
+                                      color: primaryText,
+                                    ),
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
 
-                // Stitch bottom status pill bar: Attempts + 2 dots on left, 44x44 timer ring on right.
+                // Bottom status pill bar (centered at maxWidth 520 on tablets; safe on 320dp phones).
                 Positioned(
                   left: AppSpacing.md,
                   right: AppSpacing.md,
                   bottom: AppSpacing.md,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.md,
-                      vertical: AppSpacing.xs,
-                    ),
-                    decoration: BoxDecoration(
-                      color: pillBg,
-                      borderRadius:
-                          BorderRadius.circular(AppSpacing.radiusPill),
-                      border: Border.all(color: borderColor),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Row(
-                          mainAxisSize: MainAxisSize.min,
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 520),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.md,
+                          vertical: AppSpacing.xs,
+                        ),
+                        decoration: BoxDecoration(
+                          color: pillBg,
+                          borderRadius:
+                              BorderRadius.circular(AppSpacing.radiusPill),
+                          border: Border.all(color: borderColor),
+                        ),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Text(
-                              'Attempts',
-                              style: textTheme.labelMedium?.copyWith(
-                                color: secondaryText,
+                            Expanded(
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Text(
+                                    'Attempts',
+                                    style: textTheme.labelMedium?.copyWith(
+                                      color: secondaryText,
+                                    ),
+                                  ),
+                                  const SizedBox(width: AppSpacing.xs),
+                                  _AttemptDots(
+                                    failedAttempts: ringingState.failedAttempts,
+                                    isLightMode: fillLight,
+                                  ),
+                                  if (fillLight) ...[
+                                    const SizedBox(width: AppSpacing.xs),
+                                    Icon(
+                                      Icons.wb_sunny_rounded,
+                                      size: 16,
+                                      color: accentColor,
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Flexible(
+                                      child: Text(
+                                        'Light mode',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: textTheme.labelMedium?.copyWith(
+                                          color: accentColor,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ),
                             ),
                             const SizedBox(width: AppSpacing.xs),
-                            _AttemptDots(
-                              failedAttempts: ringingState.failedAttempts,
+                            _CountdownBadge(
+                              seconds: challengeState.remainingSeconds,
                               isLightMode: fillLight,
                             ),
-                            if (fillLight) ...[
-                              const SizedBox(width: AppSpacing.xs),
-                              Icon(
-                                Icons.wb_sunny_rounded,
-                                size: 16,
-                                color: accentColor,
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                'Light mode',
-                                style: textTheme.labelMedium?.copyWith(
-                                  color: accentColor,
-                                ),
-                              ),
-                            ],
                           ],
                         ),
-                        _CountdownBadge(
-                          seconds: challengeState.remainingSeconds,
-                          isLightMode: fillLight,
-                        ),
-                      ],
+                      ),
                     ),
                   ),
                 ),

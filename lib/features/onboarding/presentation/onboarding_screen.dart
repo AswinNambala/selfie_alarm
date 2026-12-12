@@ -6,6 +6,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_spacing.dart';
 import '../../../core/widgets/app_button.dart';
 import '../../../core/widgets/app_card.dart';
+import '../../../core/widgets/responsive_center.dart';
 import '../../../core/widgets/section_header.dart';
 import '../../settings/presentation/reliability_check_view_model.dart';
 import '../../settings/presentation/settings_providers.dart';
@@ -56,7 +57,9 @@ class OnboardingScreen extends ConsumerWidget {
           ),
         ],
       ),
-      body: ListView(
+      body: ResponsiveCenter(
+        maxWidth: 640,
+        child: ListView(
         padding: const EdgeInsets.fromLTRB(
           AppSpacing.lg,
           AppSpacing.sm,
@@ -173,6 +176,7 @@ class OnboardingScreen extends ConsumerWidget {
             },
           ),
         ],
+        ),
       ),
     );
   }

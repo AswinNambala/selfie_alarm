@@ -102,11 +102,13 @@ class _RingingScreenState extends ConsumerState<RingingScreen>
                 horizontal: AppSpacing.lg,
                 vertical: AppSpacing.lg,
               ),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: constraints.maxHeight - AppSpacing.lg * 2,
-                ),
-                child: Column(
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: 480,
+                    minHeight: constraints.maxHeight - AppSpacing.lg * 2,
+                  ),
+                  child: Column(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                       // Top status badge pill (date or failed attempts)
@@ -201,12 +203,15 @@ class _RingingScreenState extends ConsumerState<RingingScreen>
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            Text(
-                              timeString,
-                              style: textTheme.displayLarge?.copyWith(
-                                fontSize: 72,
-                                height: 1.05,
-                                letterSpacing: -2.0,
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                timeString,
+                                style: textTheme.displayLarge?.copyWith(
+                                  fontSize: 72,
+                                  height: 1.05,
+                                  letterSpacing: -2.0,
+                                ),
                               ),
                             ),
                             if (label.isNotEmpty) ...[
@@ -319,6 +324,7 @@ class _RingingScreenState extends ConsumerState<RingingScreen>
                   ),
                 ),
               ),
+            ),
           ),
         ),
       ),
