@@ -140,5 +140,36 @@ void main() {
       );
       expect(container.read(ringingViewModelProvider).failedAttempts, 1);
     });
+
+    test(
+      'fill light latches ON once dark room is detected and never blinks off when screen illuminates face',
+      () async {
+        final t0 = DateTime(2026, 5, 11, 7, 0, 5);
+        await container
+            .read(ringingViewModelProvider.notifier)
+            .initialize(now: t0);
+
+        final vm = container.read(challengeViewModelProvider.notifier);
+        vm.startAttempt(ChallengeType.smile, now: t0);
+
+        // Frame 1: dark room -> activates fill light.
+        vm.processLiveSnapshot(
+          const FaceSnapshot(faceCount: 0, luminance: 18),
+          now: t0,
+        );
+        expect(container.read(challengeViewModelProvider).fillLightActive, isTrue);
+
+        // Frame 2: screen fill light brightens camera frame -> must STAY latched ON.
+        vm.processLiveSnapshot(
+          const FaceSnapshot(faceCount: 1, luminance: 135, faceSizeRatio: 0.25),
+          now: t0.add(const Duration(milliseconds: 100)),
+        );
+        expect(container.read(challengeViewModelProvider).fillLightActive, isTrue);
+        expect(
+          container.read(challengeViewModelProvider).lightProfile,
+          LightProfile.dark,
+        );
+      },
+    );
   });
 }

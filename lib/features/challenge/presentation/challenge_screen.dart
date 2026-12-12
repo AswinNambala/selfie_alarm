@@ -133,8 +133,6 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
       final fillLight = ref.read(challengeViewModelProvider).fillLightActive;
       if (fillLight) {
         await _brightnessController.setMaxBrightness();
-      } else {
-        await _brightnessController.restoreBrightness();
       }
 
       if (shouldCaptureStill) {
@@ -255,9 +253,27 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
         ? challengeState.holdProgress
         : (challengeState.liveResult?.progress ?? 0.0) * 0.35;
 
+    // Light-theme surface & text colors when dark-room fill light is latched ON,
+    // turning the whole screen into a steady, bright softbox for better face lighting.
+    const lightCanvas = Color(0xFFFFFAF0);
+    const lightCardBg = Color(0xF5FFFFFF);
+    const lightPrimaryText = Color(0xFF121212);
+    const lightSecondaryText = Color(0xFF525258);
+    const lightAccent = Color(0xFFD98200);
+    const lightBorder = Color(0xFFE5DEC9);
+
+    final cardBg =
+        fillLight ? lightCardBg : AppColors.background.withValues(alpha: 0.78);
+    final pillBg =
+        fillLight ? lightCardBg : AppColors.surface.withValues(alpha: 0.95);
+    final primaryText = fillLight ? lightPrimaryText : AppColors.textPrimary;
+    final secondaryText =
+        fillLight ? lightSecondaryText : AppColors.textSecondary;
+    final accentColor = fillLight ? lightAccent : AppColors.accent;
+    final borderColor = fillLight ? lightBorder : AppColors.borderSubtle;
+
     return Scaffold(
-      backgroundColor:
-          fillLight ? AppColors.warmFillLight : AppColors.background,
+      backgroundColor: fillLight ? lightCanvas : AppColors.background,
       body: SafeArea(
         child: Padding(
           padding: EdgeInsets.all(fillLight ? AppSpacing.xl : AppSpacing.md),
@@ -269,7 +285,7 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
                 // Live camera preview or loading/error state.
                 if (_cameraError != null)
                   Container(
-                    color: AppColors.surface,
+                    color: fillLight ? lightCanvas : AppColors.surface,
                     alignment: Alignment.center,
                     padding: const EdgeInsets.all(AppSpacing.xl),
                     child: Text(
@@ -291,31 +307,33 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
                   )
                 else
                   Container(
-                    color: AppColors.surface,
+                    color: fillLight ? lightCanvas : AppColors.surface,
                     alignment: Alignment.center,
-                    child: const CircularProgressIndicator(
-                      color: AppColors.accent,
+                    child: CircularProgressIndicator(
+                      color: accentColor,
                     ),
                   ),
 
-                // Subtle top & bottom gradient scrims for legibility.
-                IgnorePointer(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Colors.black.withValues(alpha: 0.65),
-                          Colors.transparent,
-                          Colors.transparent,
-                          Colors.black.withValues(alpha: 0.72),
-                        ],
-                        stops: const [0.0, 0.28, 0.72, 1.0],
+                // Subtle top & bottom gradient scrims only in dark theme; omit in
+                // light fill-light mode so the screen emits maximum steady light.
+                if (!fillLight)
+                  IgnorePointer(
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.black.withValues(alpha: 0.65),
+                            Colors.transparent,
+                            Colors.transparent,
+                            Colors.black.withValues(alpha: 0.72),
+                          ],
+                          stops: const [0.0, 0.28, 0.72, 1.0],
+                        ),
                       ),
                     ),
                   ),
-                ),
 
                 // Stitch oval face frame progress ring (224x288).
                 IgnorePointer(
@@ -325,9 +343,11 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
                       painter: _OvalProgressPainter(
                         progress: progressValue.clamp(0.0, 1.0),
                         activeColor: challengeState.holdProgress > 0
-                            ? AppColors.accent
-                            : AppColors.accent.withValues(alpha: 0.7),
-                        trackColor: AppColors.borderSubtle,
+                            ? accentColor
+                            : accentColor.withValues(alpha: 0.75),
+                        trackColor: fillLight
+                            ? Colors.white.withValues(alpha: 0.85)
+                            : AppColors.borderSubtle,
                       ),
                     ),
                   ),
@@ -344,10 +364,10 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
                       vertical: AppSpacing.sm,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.background.withValues(alpha: 0.78),
+                      color: cardBg,
                       borderRadius: BorderRadius.circular(AppSpacing.radiusMd),
                       border: Border.all(
-                        color: AppColors.accent.withValues(alpha: 0.4),
+                        color: accentColor.withValues(alpha: 0.45),
                       ),
                     ),
                     child: Row(
@@ -364,14 +384,14 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
                               Text(
                                 challengeState.challenge.shortCue,
                                 style: textTheme.headlineSmall?.copyWith(
-                                  color: AppColors.accent,
+                                  color: accentColor,
                                 ),
                               ),
                               Text(
                                 challengeState.liveResult?.reason ??
                                     'Hold steady for a moment',
                                 style: textTheme.bodyMedium?.copyWith(
-                                  color: AppColors.textPrimary,
+                                  color: primaryText,
                                 ),
                                 maxLines: 2,
                                 overflow: TextOverflow.ellipsis,
@@ -395,10 +415,10 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
                       vertical: AppSpacing.xs,
                     ),
                     decoration: BoxDecoration(
-                      color: AppColors.surface.withValues(alpha: 0.95),
+                      color: pillBg,
                       borderRadius:
                           BorderRadius.circular(AppSpacing.radiusPill),
-                      border: Border.all(color: AppColors.borderSubtle),
+                      border: Border.all(color: borderColor),
                     ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -409,25 +429,34 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
                             Text(
                               'Attempts',
                               style: textTheme.labelMedium?.copyWith(
-                                color: AppColors.textSecondary,
+                                color: secondaryText,
                               ),
                             ),
                             const SizedBox(width: AppSpacing.xs),
                             _AttemptDots(
                               failedAttempts: ringingState.failedAttempts,
+                              isLightMode: fillLight,
                             ),
                             if (fillLight) ...[
                               const SizedBox(width: AppSpacing.xs),
-                              const Icon(
+                              Icon(
                                 Icons.wb_sunny_rounded,
-                                size: 15,
-                                color: AppColors.accent,
+                                size: 16,
+                                color: accentColor,
+                              ),
+                              const SizedBox(width: 4),
+                              Text(
+                                'Light mode',
+                                style: textTheme.labelMedium?.copyWith(
+                                  color: accentColor,
+                                ),
                               ),
                             ],
                           ],
                         ),
                         _CountdownBadge(
                           seconds: challengeState.remainingSeconds,
+                          isLightMode: fillLight,
                         ),
                       ],
                     ),
@@ -443,14 +472,23 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen> {
 }
 
 class _CountdownBadge extends StatelessWidget {
-  const _CountdownBadge({required this.seconds});
+  const _CountdownBadge({
+    required this.seconds,
+    this.isLightMode = false,
+  });
 
   final int seconds;
+  final bool isLightMode;
 
   @override
   Widget build(BuildContext context) {
     final urgent = seconds <= 5;
-    final color = urgent ? AppColors.error : AppColors.accent;
+    final color = urgent
+        ? AppColors.error
+        : (isLightMode ? const Color(0xFFD98200) : AppColors.accent);
+    final textColor = urgent
+        ? AppColors.error
+        : (isLightMode ? const Color(0xFF121212) : AppColors.textPrimary);
     return SizedBox(
       width: 44,
       height: 44,
@@ -460,13 +498,14 @@ class _CountdownBadge extends StatelessWidget {
           CircularProgressIndicator(
             value: (seconds / 20.0).clamp(0.0, 1.0),
             strokeWidth: 3,
-            backgroundColor: AppColors.borderSubtle,
+            backgroundColor:
+                isLightMode ? const Color(0xFFE5DEC9) : AppColors.borderSubtle,
             valueColor: AlwaysStoppedAnimation<Color>(color),
           ),
           Text(
             '${seconds}s',
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: urgent ? AppColors.error : AppColors.textPrimary,
+                  color: textColor,
                   fontWeight: FontWeight.w700,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
@@ -526,12 +565,18 @@ class _OvalProgressPainter extends CustomPainter {
 }
 
 class _AttemptDots extends StatelessWidget {
-  const _AttemptDots({required this.failedAttempts});
+  const _AttemptDots({
+    required this.failedAttempts,
+    this.isLightMode = false,
+  });
 
   final int failedAttempts;
+  final bool isLightMode;
 
   @override
   Widget build(BuildContext context) {
+    final idleBorder =
+        isLightMode ? const Color(0xFF525258) : AppColors.textPrimary;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: List.generate(2, (index) {
@@ -544,9 +589,9 @@ class _AttemptDots extends StatelessWidget {
             shape: BoxShape.circle,
             color: failed
                 ? AppColors.error
-                : AppColors.textPrimary.withValues(alpha: 0.3),
+                : idleBorder.withValues(alpha: 0.25),
             border: Border.all(
-              color: failed ? AppColors.error : AppColors.textPrimary,
+              color: failed ? AppColors.error : idleBorder,
             ),
           ),
         );

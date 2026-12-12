@@ -28,6 +28,7 @@ class ChallengeState {
     this.holdProgress = 0.0,
     this.remainingSeconds = 20,
     this.isCapturingStill = false,
+    this.fillLightActive = false,
     this.outcome = ChallengeAttemptOutcome.active,
     this.failureReason,
   });
@@ -42,10 +43,12 @@ class ChallengeState {
   final double holdProgress;
   final int remainingSeconds;
   final bool isCapturingStill;
+
+  /// Latched ON once dark lighting is detected so screen illumination never
+  /// triggers an on/off blink feedback loop.
+  final bool fillLightActive;
   final ChallengeAttemptOutcome outcome;
   final String? failureReason;
-
-  bool get fillLightActive => lightProfile == LightProfile.dark;
 
   ChallengeState copyWith({
     ChallengeType? challenge,
@@ -56,6 +59,7 @@ class ChallengeState {
     double? holdProgress,
     int? remainingSeconds,
     bool? isCapturingStill,
+    bool? fillLightActive,
     ChallengeAttemptOutcome? outcome,
     String? failureReason,
     bool clearFailureReason = false,
@@ -69,6 +73,7 @@ class ChallengeState {
       holdProgress: holdProgress ?? this.holdProgress,
       remainingSeconds: remainingSeconds ?? this.remainingSeconds,
       isCapturingStill: isCapturingStill ?? this.isCapturingStill,
+      fillLightActive: fillLightActive ?? this.fillLightActive,
       outcome: outcome ?? this.outcome,
       failureReason:
           clearFailureReason ? null : (failureReason ?? this.failureReason),
@@ -106,6 +111,7 @@ class ChallengeViewModel extends Notifier<ChallengeState> {
       lightProfile: initialProfile,
       config: cfg,
       remainingSeconds: cfg.attemptTimeout.inSeconds,
+      fillLightActive: initialProfile == LightProfile.dark,
       outcome: ChallengeAttemptOutcome.active,
     );
   }
@@ -122,15 +128,22 @@ class ChallengeViewModel extends Notifier<ChallengeState> {
     }
 
     final referenceNow = now ?? DateTime.now();
-    final profile = LuminanceAnalyzer.classify(
+    final measuredProfile = LuminanceAnalyzer.classify(
       snapshot.luminance,
       alarmTime: referenceNow,
     );
+    // Latch fill light ON once dark lighting is detected so the screen's own
+    // light never turns it off again and causes blinking.
+    final latchedFillLight =
+        state.fillLightActive || measuredProfile == LightProfile.dark;
+    final effectiveProfile =
+        latchedFillLight ? LightProfile.dark : measuredProfile;
+
     final validator = ref.read(challengeValidatorProvider);
     final result = validator.validate(
       challenge: ChallengeType.smile,
       snapshot: snapshot,
-      lightProfile: profile,
+      lightProfile: effectiveProfile,
       config: state.config,
     );
 
@@ -151,10 +164,11 @@ class ChallengeViewModel extends Notifier<ChallengeState> {
     }
 
     state = state.copyWith(
-      lightProfile: profile,
+      lightProfile: effectiveProfile,
       liveSnapshot: snapshot,
       liveResult: result,
       holdProgress: holdProgress,
+      fillLightActive: latchedFillLight,
       outcome: nextOutcome,
       isCapturingStill:
           nextOutcome == ChallengeAttemptOutcome.readyToCaptureStill,
